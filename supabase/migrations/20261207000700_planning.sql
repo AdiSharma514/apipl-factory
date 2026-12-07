@@ -1523,7 +1523,13 @@ select op.*,
        a.id as assignment_id, a.machine_id, m.machine_code, m.machine_name, m.current_status as machine_status,
        a.operator_id, opr.employee_name as operator_name,
        a.scheduled_start_at, a.scheduled_end_at, a.assignment_status, a.allow_overlap,
-       j.plant_id, j.job_number, j.status as job_status
+       j.plant_id, j.job_number, j.status as job_status,
+       -- scheduled to start before an earlier route step it depends on
+       (a.id is not null and op.input_source = 'previous_operation' and exists (
+          select 1 from public.job_operations prev
+            join public.machine_assignments pa on pa.job_operation_id = prev.id and pa.assignment_status in ('scheduled', 'in_progress', 'completed')
+           where prev.production_job_id = op.production_job_id and prev.operation_sequence < op.operation_sequence
+             and prev.status not in ('cancelled', 'skipped') and pa.scheduled_start_at > a.scheduled_start_at)) as sequence_issue
   from public.job_operations op
   join public.production_jobs j on j.id = op.production_job_id
   join public.processes pr on pr.id = op.process_id
@@ -1550,7 +1556,12 @@ select a.id, a.plant_id, a.job_operation_id, a.machine_id, a.operator_id,
        (j.status not in ('completed', 'cancelled') and j.delivery_date < (now() at time zone 'Asia/Kolkata')::date) as is_overdue,
        exists (select 1 from public.machine_assignments b
                 where b.machine_id = a.machine_id and b.id <> a.id and b.assignment_status in ('scheduled', 'in_progress')
-                  and tstzrange(b.scheduled_start_at, b.scheduled_end_at, '[)') && tstzrange(a.scheduled_start_at, a.scheduled_end_at, '[)')) as has_conflict
+                  and tstzrange(b.scheduled_start_at, b.scheduled_end_at, '[)') && tstzrange(a.scheduled_start_at, a.scheduled_end_at, '[)')) as has_conflict,
+       (op.input_source = 'previous_operation' and exists (
+          select 1 from public.job_operations prev
+            join public.machine_assignments pa on pa.job_operation_id = prev.id and pa.assignment_status in ('scheduled', 'in_progress', 'completed')
+           where prev.production_job_id = op.production_job_id and prev.operation_sequence < op.operation_sequence
+             and prev.status not in ('cancelled', 'skipped') and pa.scheduled_start_at > a.scheduled_start_at)) as sequence_issue
   from public.machine_assignments a
   join public.machines m on m.id = a.machine_id
   left join public.operators opr on opr.id = a.operator_id

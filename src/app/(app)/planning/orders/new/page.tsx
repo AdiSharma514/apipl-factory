@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayIst } from "@/lib/planning/time";
-import { OrderForm, emptyItem } from "../order-form";
+import { OrderForm } from "../order-form";
 import { loadOrderFormOptions } from "../form-data";
 
 export const metadata: Metadata = { title: "New Customer Order" };
@@ -22,7 +22,7 @@ export default async function NewOrderPage() {
       ) : (
         <OrderForm
           {...opts}
-          initial={{ customer_id: "", customer_po_number: "", po_date: "", order_date: todayIst(), delivery_date: "", payment_terms: "", remarks: "", items: [emptyItem()] }}
+          initial={{ customer_id: "", customer_po_number: "", po_date: "", order_date: todayIst(), delivery_date: "", payment_terms: "", remarks: "", items: [] }}
         />
       )}
     </div>

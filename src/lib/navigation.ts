@@ -27,7 +27,7 @@ export interface NavItem {
   href?: string;
   icon: LucideIcon;
   permission?: string;
-  /** Not built yet — rendered disabled with a "Soon" tag (tooltip: Phase 2), never as a fake page. */
+  /** Not built yet — rendered disabled with a "Soon" tag, never as a fake page. */
   comingSoon?: boolean;
   children?: NavChild[];
 }

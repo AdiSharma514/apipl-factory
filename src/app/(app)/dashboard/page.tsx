@@ -176,11 +176,11 @@ export default async function DashboardPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Coming in Phase 2</CardTitle>
-              <CardDescription>Built on the masters configured now.</CardDescription>
+              <CardTitle>Coming next</CardTitle>
+              <CardDescription>Production planning is live — see Production Planning in the menu.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
-              {["Production planning", "Live machine monitoring", "Work in progress", "Finished goods", "Dispatch & loading", "Reports"].map((m) => (
+              {["Live machine monitoring", "Production entries", "Work in progress", "Finished goods", "Dispatch & loading", "Reports"].map((m) => (
                 <Badge key={m} variant="outline">
                   {m}
                 </Badge>

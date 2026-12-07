@@ -178,3 +178,42 @@ A single generic trigger function `app_private.log_change()` is attached `AFTER 
 8. Settings (company info, role-permission matrix)
 9. Dashboard (live counts and machine status board from real master data, recent activity)
 10. Typecheck, production build, responsive check
+
+
+---
+
+# Phase 2 — Production Planning & Job Management
+
+Migration `20261207000700_planning.sql` (tests: `supabase/tests/planning_test.sql`, 90 checks).
+
+## New tables
+
+| Table | Purpose | Key rules (enforced in the database) |
+|---|---|---|
+| `sales_orders` | Customer PO header. Number `SO-<FY>-0001` generated per Indian financial year | Draft → Confirmed / Cancelled are manual (`orders.approve`); In Production / Partially Completed / Completed follow the jobs automatically. One open order per customer + PO number. Customer is fixed once confirmed |
+| `order_items` | Products on an order, each with a **specification snapshot** (dims, ply, GSM, BF, board spec) copied from the Product Master and editable per PO | Quantity cannot drop below what is already in jobs; items with jobs cannot be removed |
+| `production_jobs` | Executable job against one order item. Number `JOB-<FY>-0001`. `specification` jsonb is frozen at creation | Σ non-cancelled jobs ≤ ordered qty unless a manager approves an exception (reason + approver stored). Only confirmed orders. Identity/snapshot immutable |
+| `job_operations` | The job's route: one row per process step, ordered by `operation_sequence`; `input_source` = previous operation (WIP) / independent / stock | Completed operations immutable; started/completed cannot be removed or moved; a WIP-dependent step can only become *Ready* when the previous step has accepted quantity |
+| `machine_assignments` | Schedule: operation → machine (+ operator) for a time window | Active machine, same plant. **No overlapping bookings per machine** (PostgreSQL exclusion constraint) unless a manager allows it with a reason. One active assignment per operation. Reassignment keeps the old row as `reassigned` history |
+| `planning_change_logs` | Append-only business history: previous value, new value, reason, user, time | Immutable (same protection as audit logs) |
+| `document_attachments` | PO copies, drawings, specs in private Storage bucket `planning-documents` | Upload rights follow `orders.manage` / `planning.manage` |
+
+Read models (permission- and plant-filtered views): `v_sales_orders`, `v_order_items` (ordered / in jobs / remaining), `v_production_jobs` (planned vs accepted, pending, delayed/overdue flags, route summary), `v_job_operations`, `v_schedule` (calendar/Gantt rows with conflict and out-of-sequence flags). Balances are always calculated, never stored.
+
+## Write path
+
+All planning writes go through SECURITY DEFINER command functions that check permissions, validate, write in one transaction and log the change: `save_sales_order`, `set_order_status`, `create_production_jobs` (split / duplicate), `update_production_job`, `set_job_status`, `save_job_route`, `assign_operation`, `reschedule_assignment`, `reassign_operation`, `unassign_operation`. API roles have no direct INSERT/UPDATE/DELETE on planning tables.
+
+## Permissions added
+
+| | Super Admin | Manager | Planning | Production | Dispatch |
+|---|:-:|:-:|:-:|:-:|:-:|
+| orders.view / manage | ✓/✓ | ✓/✓ | ✓/✓ | – | ✓/– |
+| **orders.approve** (confirm/cancel, quantity exception) | ✓ | ✓ | – | – | – |
+| planning.view / manage (jobs, routes) | ✓/✓ | ✓/✓ | ✓/✓ | ✓/– | ✓/– |
+| machine_allocation.manage (assign, reschedule) | ✓ | ✓ | grant if authorised | – | – |
+| **planning.approve** (route change after planning, reassignment, overlaps, cancel/un-plan job) | ✓ | ✓ | – | – | – |
+
+## Job lifecycle (Phase 2)
+
+Draft → Ready for Planning (needs ≥1 operation) → Planned (every mandatory operation has a machine) · On Hold ⇄ resume · Cancelled (manager, reason). Partially Started / In Production / Completed are set by production entries in Phase 3; Phase 2 never marks a machine Running and never creates production entries.

@@ -4,7 +4,9 @@ Aditi Products (India) Private Limited · Corrugated box manufacturing · Automa
 
 **Phase 1 (this release):** foundation. Secure login, role-based access enforced in PostgreSQL, user management, Customer / Product / Machine / Process / Operator / Shift / Unit masters, central audit logging, settings with an editable role-permission matrix, and a live dashboard built on master data.
 
-Production planning, live machine monitoring, WIP, finished goods, dispatch and reports are Phase 2. They appear in the sidebar as disabled "Soon" items.
+**Phase 2:** Production Planning. Customer orders with multiple products and attachments, production jobs (split, duplicate, frozen specification), drag-and-drop route builder, machine allocation with database-enforced conflict prevention, machine planning board, production calendar (day/week/month, machine- or customer-wise), machine-wise Gantt chart, planning dashboard and a full planning change history.
+
+Live machine monitoring, production entries, WIP, finished goods, dispatch and reports come next. They appear in the sidebar as disabled "Soon" items.
 
 | | |
 |---|---|
@@ -32,10 +34,10 @@ Architecture, schema, permission model: **[docs/ARCHITECTURE.md](docs/ARCHITECTU
 
 ## Project layout
 ```
-supabase/migrations   6 ordered SQL migrations (schema, RLS, audit, reference data)
+supabase/migrations   7 ordered SQL migrations (schema, RLS, audit, reference data, planning)
 supabase/seed.sql     DEMO data only (never pushed to production)
-supabase/tests        RLS test suite (64 checks) + plain-Postgres shim for CI
-src/app               routes: login, dashboard, masters/*, users, audit-logs, settings
+supabase/tests        RLS suite (64 checks), planning rules suite (90 checks), plain-Postgres shim
+src/app               routes: login, dashboard, planning/*, masters/*, users, audit-logs, settings
 src/components        ui primitives, layout, data table, generic master module
 src/lib               supabase clients, session/permissions, master configs + validation
 src/proxy.ts          session refresh + auth redirect (Next 16 "proxy")

@@ -86,6 +86,7 @@ export function JobOperations({
                     </TableCell>
                     <TableCell className="text-xs">
                       {o.scheduled_start_at ? <>{fmtIst(o.scheduled_start_at)}<br />→ {fmtIst(o.scheduled_end_at)}{o.allow_overlap && <Badge variant="pending" className="ml-1">overlap</Badge>}</> : "—"}
+                      {o.sequence_issue && <div><Badge variant="pending" title="Starts before an earlier route step">Out of sequence</Badge></div>}
                     </TableCell>
                     <TableCell><OperationStatusBadge status={o.status} /></TableCell>
                     <TableCell className="text-right">

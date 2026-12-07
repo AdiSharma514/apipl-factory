@@ -153,6 +153,7 @@ export interface JobOperationRow {
   allow_overlap: boolean | null;
   job_number: string;
   job_status: JobStatus;
+  sequence_issue: boolean;
 }
 
 export interface ScheduleRow {
@@ -194,6 +195,7 @@ export interface ScheduleRow {
   is_delayed: boolean;
   is_overdue: boolean;
   has_conflict: boolean;
+  sequence_issue: boolean;
 }
 
 export interface ChangeLogRow {

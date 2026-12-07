@@ -304,6 +304,17 @@ select pt.fails('reschedule into a conflict is rejected', :MGR::uuid, format($q$
   select public.reschedule_assignment(%L, '2026-12-11 11:00+05:30', '2026-12-11 13:00+05:30', 'move earlier')$q$,
   (select a.id from public.machine_assignments a join ops on ops.id = a.job_operation_id where ops.production_job_id = (select id from j2) and ops.seq = 2 and a.assignment_status = 'scheduled')), 'conflict');
 
+select pt.check('Corrugation moved after Slotting is already flagged', pt.val(:MGR::uuid, format(
+  'select bool_or(sequence_issue) from public.v_schedule where production_job_id = %L', (select id from j1)))::boolean);
+select pt.check('first step is never flagged', pt.val(:MGR::uuid, format(
+  'select coalesce(bool_or(sequence_issue), false) from public.v_schedule where production_job_id = %L and operation_sequence = 1', (select id from j1)))::boolean = false);
+select pt.ok('move Slotting before Corrugation (allowed, but flagged)', :MGR::uuid, format($q$
+  select public.reschedule_assignment((select id from asg where seq = 3), '2026-12-09 08:00+05:30', '2026-12-09 09:00+05:30', 'test sequence flag')$q$));
+select pt.check('schedule view flags Slotting as out of sequence', pt.val(:MGR::uuid, format(
+  'select sequence_issue from public.v_schedule where production_job_id = %L and process_code = ''SLT''', (select id from j1)))::boolean);
+select pt.check('job operation view flags it too', pt.val(:MGR::uuid, format(
+  'select sequence_issue from public.v_job_operations where production_job_id = %L and operation_sequence = 3', (select id from j1)))::boolean);
+
 -- ---------------------------------------------------------------------------
 -- 6. Completed operations are protected (simulating Phase 3 completion)
 -- ---------------------------------------------------------------------------

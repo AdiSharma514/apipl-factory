@@ -27,6 +27,9 @@ where email = 'owner@yourdomain.com';
 ```
 From then on, create every other user in the app (User Management).
 
+## 3b. Phase 2 database update (Production Planning)
+Run `supabase/migrations/20261207000700_planning.sql` once (or `supabase db push`). It adds the planning tables, commands, views, the `planning-documents` Storage bucket and its policies, and two approval permissions for the Manager role. It runs in one transaction: either everything is applied or nothing is.
+
 ## 4. Configure and deploy the web app
 ```bash
 cp .env.example .env.local     # fill in the three values
@@ -54,7 +57,7 @@ psql -d apipl_test -f supabase/tests/supabase_shim.sql
 for f in supabase/migrations/*.sql; do psql -d apipl_test -v ON_ERROR_STOP=1 -f "$f"; done
 psql -d apipl_test -f supabase/tests/rls_test.sql
 ```
-Expected result: `passed 64 | failed 0`.
+Expected result: `passed 64 | failed 0`. Then run `supabase/tests/planning_test.sql` — expected `passed 90 | failed 0`.
 
 ## 7. Operational notes
 - **Deactivating a user** marks the profile inactive (all RLS access stops at once) and bans the account in Supabase Auth, so the user cannot sign in again.

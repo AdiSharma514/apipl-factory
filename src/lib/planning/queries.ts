@@ -32,7 +32,7 @@ export async function loadUnscheduledOperations(supabase: SupabaseClient) {
     id: o.id as string,
     production_job_id: o.production_job_id as string,
     job_number: o.job_number as string,
-    label: `${o.job_number} · ${o.operation_sequence}. ${o.process_name}${o.planned_quantity ? ` · ${Number(o.planned_quantity).toLocaleString("en-IN")}` : ""}`,
+    label: `${o.job_number} · ${o.operation_sequence}. ${o.process_name}${o.planned_quantity ? ` · ${Number(o.planned_quantity).toLocaleString("en-IN")}` : ""}${o.is_mandatory ? "" : " (optional)"}`,
     process_id: o.process_id as string,
     quantity: o.planned_quantity as number | null,
   }));

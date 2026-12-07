@@ -24,7 +24,7 @@ export function SidebarNav({ permissions, onNavigate }: { permissions: string[];
             <div
               key={item.title}
               aria-disabled
-              title={`${item.title} — planned for Phase 2`}
+              title={`${item.title} — coming in a later phase`}
               className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-navy-300/50"
             >
               <Icon className="size-[18px] shrink-0" />

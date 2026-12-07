@@ -40,7 +40,9 @@ function Detail({ row }: { row: ChangeLogRow }) {
     case "route_changed":
       return (
         <div className="space-y-0.5">
-          <div className="text-muted-foreground line-through decoration-breakdown/50">{routeText(row.old_value)}</div>
+          {Array.isArray(row.old_value) && row.old_value.length > 0 && (
+            <div className="text-muted-foreground line-through decoration-breakdown/50">{routeText(row.old_value)}</div>
+          )}
           <div>{routeText(row.new_value)}</div>
         </div>
       );

@@ -69,8 +69,8 @@ export function OrderForm({
   const router = useRouter();
   const editing = !!initial.id;
   const needsReason = editing && initial.status !== "draft";
-  const [v, setV] = useState(initial);
-  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(initial.items.map((i) => [i.key, !editing])));
+  const [v, setV] = useState<OrderFormValues>(() => (initial.items.length ? initial : { ...initial, items: [{ ...emptyItem(), key: "item-1" }] }));
+  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(v.items.map((i) => [i.key, !editing])));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
