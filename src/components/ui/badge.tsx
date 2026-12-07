@@ -14,6 +14,7 @@ const badgeVariants = cva(
         idle: "bg-idle-bg text-idle",
         maintenance: "bg-maintenance-bg text-maintenance",
         navy: "bg-navy-900 text-white",
+        purple: "bg-[#f1eafe] text-[#7c3aed]",
         outline: "border border-border text-muted-foreground",
       },
     },

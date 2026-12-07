@@ -18,6 +18,8 @@ export interface NavChild {
   title: string;
   href: string;
   permission: string;
+  /** match only the exact path (for a group's overview page) */
+  exact?: boolean;
 }
 
 export interface NavItem {
@@ -32,7 +34,18 @@ export interface NavItem {
 
 export const navigation: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: P.dashboardView },
-  { title: "Production Planning", icon: CalendarRange, comingSoon: true },
+  {
+    title: "Production Planning",
+    icon: CalendarRange,
+    children: [
+      { title: "Planning Dashboard", href: "/planning", permission: "planning.view", exact: true },
+      { title: "Customer Orders", href: "/planning/orders", permission: "orders.view" },
+      { title: "Production Jobs", href: "/planning/jobs", permission: "planning.view" },
+      { title: "Machine Planning", href: "/planning/machines", permission: "planning.view" },
+      { title: "Production Calendar", href: "/planning/calendar", permission: "planning.view" },
+      { title: "Gantt Chart", href: "/planning/gantt", permission: "planning.view" },
+    ],
+  },
   { title: "Live Machine Monitoring", icon: Activity, comingSoon: true },
   { title: "Work In Progress", icon: Layers, comingSoon: true },
   { title: "Finished Goods", icon: PackageCheck, comingSoon: true },
