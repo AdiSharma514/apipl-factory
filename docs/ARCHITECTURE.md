@@ -217,3 +217,15 @@ All planning writes go through SECURITY DEFINER command functions that check per
 ## Job lifecycle (Phase 2)
 
 Draft → Ready for Planning (needs ≥1 operation) → Planned (every mandatory operation has a machine) · On Hold ⇄ resume · Cancelled (manager, reason). Partially Started / In Production / Completed are set by production entries in Phase 3; Phase 2 never marks a machine Running and never creates production entries.
+
+
+---
+
+# Corrugation Line Plans (planning sheet import)
+
+Migration `20261207000800_corrugation_plans.sql` · tests `supabase/tests/corrugation_test.sql` (20 checks, run on the real 20.07.2026 sheet).
+
+- **Import:** `src/lib/corrugation/parse-pdf.ts` (PDF from Google Sheets, read by text position anchored on the header row) and `parse-xlsx.ts` (Excel download, read by header labels) both feed `grid.ts`, which recognises items, extra sizes, descriptions and the paper block (GSM, BF, paper type, weights, sheet-liner, trim).
+- **Calculations** (`calc.ts`) reproduce the sheet: layer weight = reel × cut length × cuts × GSM × take-up; sheet liner uses deckle × ups; board GSM = Σ GSM × take-up; burst = Σ liner GSM·BF + ½ Σ flute GSM·BF; box weight = deckle × cut × board GSM. Take-up 1.45 / 1.55 and glue flap 35 mm are settings (`corrugation.*`). Differences between the sheet and the calculation are highlighted.
+- **Tables:** `corrugation_plans` (CP-<FY>-0001, date, source file in Storage), `corrugation_plan_items` (item, ply, reel, 5 layers, sheet values, customer decision, PO), `corrugation_plan_sizes` (size, scorer, sheet, qty, cuts, ups, description, product/job decision, created links).
+- **Apply** (`apply_corrugation_plan`, one transaction, needs planning.manage + orders.manage + orders.approve): creates missing customers and products (GSM/BF/board spec from the sheet), creates or extends confirmed orders grouped by customer + PO, creates one job per size with a Corrugation step (sheet, ups, reel, cuts as instructions) and optionally books them back-to-back on the corrugator at a given run rate and changeover.

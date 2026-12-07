@@ -41,6 +41,7 @@ export const navigation: NavItem[] = [
       { title: "Planning Dashboard", href: "/planning", permission: "planning.view", exact: true },
       { title: "Customer Orders", href: "/planning/orders", permission: "orders.view" },
       { title: "Production Jobs", href: "/planning/jobs", permission: "planning.view" },
+      { title: "Corrugation Plans", href: "/planning/corrugation", permission: "planning.view" },
       { title: "Machine Planning", href: "/planning/machines", permission: "planning.view" },
       { title: "Production Calendar", href: "/planning/calendar", permission: "planning.view" },
       { title: "Gantt Chart", href: "/planning/gantt", permission: "planning.view" },

@@ -30,6 +30,9 @@ From then on, create every other user in the app (User Management).
 ## 3b. Phase 2 database update (Production Planning)
 Run `supabase/migrations/20261207000700_planning.sql` once (or `supabase db push`). It adds the planning tables, commands, views, the `planning-documents` Storage bucket and its policies, and two approval permissions for the Manager role. It runs in one transaction: either everything is applied or nothing is.
 
+## 3c. Corrugation plans update
+Run `supabase/migrations/20261207000800_corrugation_plans.sql` once, after 3b.
+
 ## 4. Configure and deploy the web app
 ```bash
 cp .env.example .env.local     # fill in the three values
