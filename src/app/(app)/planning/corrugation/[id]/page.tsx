@@ -21,7 +21,7 @@ export default async function CorrugationPlanPage({ params }: { params: Promise<
     itemIds.length ? supabase.from("corrugation_plan_sizes").select("*").in("item_id", itemIds).order("line_no") : Promise.resolve({ data: [] }),
     loadCalcSettings(supabase),
     supabase.from("customers").select("id, customer_code, customer_name").eq("is_active", true).order("customer_name"),
-    supabase.from("products").select("id, product_code, product_name, customer_id, length, width, height, ply").eq("is_active", true).order("product_code"),
+    supabase.from("products").select("id, product_code, product_name, customer_id, length, width, height, ply, product_type").eq("is_active", true).order("product_code"),
     supabase.from("v_production_jobs").select("id, job_number, product_id, customer_id, planned_quantity, status, sales_order_id, order_number").order("job_number", { ascending: false }).limit(2000),
     loadMachines(supabase),
     loadOperators(supabase),

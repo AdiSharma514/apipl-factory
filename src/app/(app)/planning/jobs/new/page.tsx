@@ -23,10 +23,9 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   // Duplicate without a target item: pick an open order item for the same product
   if (!itemId) {
     if (!source) notFound();
-    const { data } = await supabase
-      .from("v_order_items")
-      .select("*")
-      .eq("product_id", source.product_id)
+    let q = supabase.from("v_order_items").select("*");
+    q = source.product_id ? q.eq("product_id", source.product_id) : q.eq("customer_id", source.customer_id).eq("item_type", "sheet");
+    const { data } = await q
       .eq("status", "open")
       .in("order_status", ["confirmed", "in_production", "partially_completed"])
       .order("created_at", { ascending: false });
@@ -34,10 +33,10 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
     return (
       <div className="mx-auto max-w-4xl">
         <PageHeader eyebrow={`Duplicate ${source.job_number}`} title="Choose the order for the repeat job"
-          description={`The specification and route of ${source.job_number} (${source.product_code}) will be copied. A job must belong to a confirmed order item.`} />
+          description={source.product_id ? `The specification and route of ${source.job_number} (${source.product_code}) will be copied. A job must belong to a confirmed order item.` : `The route of ${source.job_number} will be copied; the new sheet keeps its own size and specification.`} />
         {candidates.length === 0 ? (
           <Card><CardContent className="text-sm text-muted-foreground">
-            No confirmed order has an open item for {source.product_code}. Create and confirm the repeat order first, then come back here.{" "}
+            No confirmed order has an open {source.product_id ? `item for ${source.product_code}` : "custom sheet line for this customer"}. Create and confirm the repeat order first, then come back here.{" "}
             <Link className="text-primary hover:underline" href="/planning/orders/new">New order</Link>
           </CardContent></Card>
         ) : (
@@ -65,10 +64,9 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   if (!item) notFound();
   const it = item as OrderItemRow;
 
-  const { data: previous } = await supabase
-    .from("v_production_jobs")
-    .select("id, job_number, customer_name, route_summary, created_at")
-    .eq("product_id", it.product_id)
+  let prevQ = supabase.from("v_production_jobs").select("id, job_number, customer_name, route_summary, created_at");
+  prevQ = it.product_id ? prevQ.eq("product_id", it.product_id) : prevQ.eq("customer_id", it.customer_id).eq("item_type", "sheet");
+  const { data: previous } = await prevQ
     .neq("status", "cancelled")
     .gt("operation_count", 0)
     .order("created_at", { ascending: false })

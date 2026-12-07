@@ -35,7 +35,8 @@ export interface OrderItemRow {
   id: string;
   sales_order_id: string;
   line_no: number;
-  product_id: string;
+  item_type: string;
+  product_id: string | null;
   product_code: string;
   product_name: string;
   description: string | null;
@@ -70,7 +71,8 @@ export interface JobRow {
   order_item_id: string;
   sales_order_id: string;
   customer_id: string;
-  product_id: string;
+  product_id: string | null;
+  item_type?: string;
   specification: Record<string, unknown>;
   planned_quantity: number;
   unit_id: string | null;

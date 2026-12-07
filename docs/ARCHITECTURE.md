@@ -229,3 +229,13 @@ Migration `20261207000800_corrugation_plans.sql` · tests `supabase/tests/corrug
 - **Calculations** (`calc.ts`) reproduce the sheet: layer weight = reel × cut length × cuts × GSM × take-up; sheet liner uses deckle × ups; board GSM = Σ GSM × take-up; burst = Σ liner GSM·BF + ½ Σ flute GSM·BF; box weight = deckle × cut × board GSM. Take-up 1.45 / 1.55 and glue flap 35 mm are settings (`corrugation.*`). Differences between the sheet and the calculation are highlighted.
 - **Tables:** `corrugation_plans` (CP-<FY>-0001, date, source file in Storage), `corrugation_plan_items` (item, ply, reel, 5 layers, sheet values, customer decision, PO), `corrugation_plan_sizes` (size, scorer, sheet, qty, cuts, ups, description, product/job decision, created links).
 - **Apply** (`apply_corrugation_plan`, one transaction, needs planning.manage + orders.manage + orders.approve): creates missing customers and products (GSM/BF/board spec from the sheet), creates or extends confirmed orders grouped by customer + PO, creates one job per size with a Corrugation step (sheet, ups, reel, cuts as instructions) and optionally books them back-to-back on the corrugator at a given run rate and changeover.
+
+
+---
+
+# Product types and custom sheets (migration 9)
+
+- `product_type`: **box, tray, top, bottom, sheet, other**. Boxes, trays, tops and bottoms are repeat items kept in the Product Master.
+- **Custom sheets:** an order line can have `item_type = 'sheet'` and **no product**. Its size (length × width), ply, GSM, BF and board spec are stored on the order line and frozen in the job specification. A check constraint allows a missing product only for sheets. Repeat sheets may still be kept as products (type "Sheet (repeat)").
+- **Corrugation plans:** each size line has a type (guessed: no height → sheet; TRAY / TOP / BOTTOM in the name; otherwise box; editable in review). Applying a plan creates products only for non-sheet lines; sheet lines become custom sheet order lines.
+- **Routes for sheets:** a sheet job can end after Corrugation → Finished Goods (direct dispatch) or continue through Printing, Die Cutting, Stitching or Folder Gluing (new process `FGL`). Route-builder templates cover these.

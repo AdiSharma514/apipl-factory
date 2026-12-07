@@ -44,6 +44,7 @@ export interface ItemValues {
   ply: string; gsm_config: string; bf_config: string; board_spec: string;
   ordered_quantity: string; unit_id: string; delivery_date: string; remarks: string;
   job_quantity?: number;
+  custom?: boolean; // custom sheet — no Product Master entry
 }
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -51,7 +52,7 @@ const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 export function emptyItem(): ItemValues {
   return {
     key: crypto.randomUUID(), product_id: "", description: "", length: "", width: "", height: "", dimension_unit: "mm",
-    ply: "5", gsm_config: "", bf_config: "", board_spec: "", ordered_quantity: "", unit_id: "", delivery_date: "", remarks: "",
+    ply: "5", gsm_config: "", bf_config: "", board_spec: "", ordered_quantity: "", unit_id: "", delivery_date: "", remarks: "", custom: false,
   };
 }
 
@@ -114,7 +115,9 @@ export function OrderForm({
     if (v.delivery_date && v.order_date && v.delivery_date < v.order_date) e.delivery_date = "Delivery cannot be before the order date";
     if (v.items.length === 0) e.items = "Add at least one product";
     for (const i of v.items) {
-      if (!i.product_id) e[`${i.key}.product_id`] = "Select a product";
+      if (!i.custom && !i.product_id) e[`${i.key}.product_id`] = "Select a product";
+      if (i.custom && !(Number(i.length) > 0)) e[`${i.key}.length`] = "Sheet length required";
+      if (i.custom && !(Number(i.width) > 0)) e[`${i.key}.width`] = "Sheet width required";
       const q = Number(i.ordered_quantity);
       if (!i.ordered_quantity || !(q > 0)) e[`${i.key}.ordered_quantity`] = "Enter a quantity";
       else if (i.job_quantity && q < i.job_quantity) e[`${i.key}.ordered_quantity`] = `At least ${formatNumber(i.job_quantity, 0)} (already in jobs)`;
@@ -145,7 +148,7 @@ export function OrderForm({
         delivery_date: v.delivery_date, payment_terms: v.payment_terms, remarks: v.remarks,
       };
       const items = v.items.map((i) => ({
-        id: i.id ?? null, product_id: i.product_id, description: i.description, length: i.length, width: i.width, height: i.height,
+        id: i.id ?? null, product_id: i.custom ? null : i.product_id, item_type: i.custom ? "sheet" : null, description: i.description, length: i.length, width: i.width, height: i.height,
         dimension_unit: i.dimension_unit, ply: i.ply, gsm_config: i.gsm_config, bf_config: i.bf_config, board_spec: i.board_spec,
         ordered_quantity: Number(i.ordered_quantity), unit_id: i.unit_id, delivery_date: i.delivery_date, remarks: i.remarks,
       }));
@@ -232,15 +235,30 @@ export function OrderForm({
                 <div className="grid gap-3 p-3 sm:grid-cols-12 sm:items-start">
                   <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground sm:col-span-12 lg:hidden">Item {idx + 1}</div>
                   <div className="space-y-1 sm:col-span-5">
-                    <Label htmlFor={`${i.key}-product`} className="text-xs">Product<span className="text-primary">*</span></Label>
-                    <NativeSelect id={`${i.key}-product`} value={i.product_id} onChange={(e) => onProduct(i.key, e.target.value)} disabled={locked}
-                      aria-invalid={!!errors[`${i.key}.product_id`] || undefined}>
-                      <option value="">Select product…</option>
-                      {customerProducts(v.customer_id).concat(products.filter((p) => !p.is_active && p.id === i.product_id)).map((p) => (
-                        <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{p.customer_id && p.customer_id === v.customer_id ? " ★" : ""}</option>
-                      ))}
-                    </NativeSelect>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor={`${i.key}-product`} className="text-xs">{i.custom ? "Custom sheet description" : "Product"}{!i.custom && <span className="text-primary">*</span>}</Label>
+                      <div className="inline-flex rounded border bg-card p-0.5 text-[11px]">
+                        {([[false, "Product Master"], [true, "Custom sheet"]] as const).map(([c, l]) => (
+                          <button key={l} type="button" disabled={locked}
+                            onClick={() => { setItem(i.key, c ? { custom: true, product_id: "", unit_id: units.find((u) => u.code === "SHEET")?.id ?? i.unit_id, height: "" } : { custom: false }); if (c) setOpen((o) => ({ ...o, [i.key]: true })); }}
+                            className={cn("rounded px-1.5 py-0.5", i.custom === c ? "bg-navy-900 text-white" : "text-muted-foreground hover:bg-accent")}>{l}</button>
+                        ))}
+                      </div>
+                    </div>
+                    {i.custom ? (
+                      <Input id={`${i.key}-product`} value={i.description} placeholder="e.g. 5-ply sheet for PO-428 (optional — size is used if blank)"
+                        onChange={(e) => setItem(i.key, { description: e.target.value })} disabled={locked} />
+                    ) : (
+                      <NativeSelect id={`${i.key}-product`} value={i.product_id} onChange={(e) => onProduct(i.key, e.target.value)} disabled={locked}
+                        aria-invalid={!!errors[`${i.key}.product_id`] || undefined}>
+                        <option value="">Select product…</option>
+                        {customerProducts(v.customer_id).concat(products.filter((p) => !p.is_active && p.id === i.product_id)).map((p) => (
+                          <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{p.customer_id && p.customer_id === v.customer_id ? " ★" : ""}</option>
+                        ))}
+                      </NativeSelect>
+                    )}
                     {err(`${i.key}.product_id`)}
+                    {(errors[`${i.key}.length`] || errors[`${i.key}.width`]) && <p className="text-xs text-breakdown">Enter the sheet size below (length × width).</p>}
                   </div>
                   <div className="space-y-1 sm:col-span-3">
                     <Label htmlFor={`${i.key}-qty`} className="text-xs">Ordered Quantity<span className="text-primary">*</span></Label>
@@ -270,7 +288,7 @@ export function OrderForm({
                       <Trash2 className="text-breakdown" />
                     </Button>
                   </div>
-                  {!isOpen && i.product_id && (
+                  {!isOpen && (i.product_id || i.custom) && (
                     <div className="text-xs text-muted-foreground sm:col-span-12">
                       {[i.length, i.width, i.height].filter(Boolean).join(" × ")} {i.dimension_unit} · {i.ply} ply
                       {i.gsm_config && ` · GSM ${i.gsm_config}`}{i.bf_config && ` · BF ${i.bf_config}`}{unit && ` · ${unit.code}`}
@@ -279,14 +297,17 @@ export function OrderForm({
                 </div>
                 {isOpen && (
                   <div className="grid gap-3 border-t bg-card p-3 sm:grid-cols-6">
-                    <div className="space-y-1 sm:col-span-6">
-                      <Label className="text-xs">Product Description</Label>
-                      <Input value={i.description} onChange={(e) => setItem(i.key, { description: e.target.value })} />
-                    </div>
-                    {(["length", "width", "height"] as const).map((k) => (
+                    {!i.custom && (
+                      <div className="space-y-1 sm:col-span-6">
+                        <Label className="text-xs">Product Description</Label>
+                        <Input value={i.description} onChange={(e) => setItem(i.key, { description: e.target.value })} />
+                      </div>
+                    )}
+                    {(i.custom ? (["length", "width"] as const) : (["length", "width", "height"] as const)).map((k) => (
                       <div key={k} className="space-y-1">
-                        <Label className="text-xs capitalize">Box {k}</Label>
-                        <Input type="number" inputMode="decimal" step="0.01" value={i[k]} onChange={(e) => setItem(i.key, { [k]: e.target.value })} />
+                        <Label className="text-xs capitalize">{i.custom ? `Sheet ${k}` : `Box ${k}`}{i.custom && <span className="text-primary">*</span>}</Label>
+                        <Input type="number" inputMode="decimal" step="0.01" value={i[k]} onChange={(e) => setItem(i.key, { [k]: e.target.value })}
+                          aria-invalid={!!errors[`${i.key}.${k}`] || undefined} />
                       </div>
                     ))}
                     <div className="space-y-1">

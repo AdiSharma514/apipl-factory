@@ -1,6 +1,18 @@
 import { extractPo, guessCustomerName, normalize, refineCustomerGuesses } from "./match";
 import type { ParsedPlan } from "./types";
 
+export type ItemType = "box" | "tray" | "top" | "bottom" | "sheet" | "other";
+
+/** No height → sheet; otherwise TRAY / TOP / BOTTOM in the name, else box. */
+export function guessItemType(itemName: string, height: number | null): ItemType {
+  if (!height) return "sheet";
+  const n = ` ${itemName.toUpperCase().replace(/[^A-Z]+/g, " ")} `;
+  if (n.includes(" TRAY")) return "tray";
+  if (n.includes(" TOP ")) return "top";
+  if (n.includes(" BOTTOM")) return "bottom";
+  return "box";
+}
+
 export interface CustomerRef { id: string; customer_name: string; customer_code: string }
 
 /** Builds the save_corrugation_plan payload from a parsed sheet, with customer suggestions. */
@@ -35,7 +47,7 @@ export function buildPlanPayload(plan: ParsedPlan, opts: { fileName?: string; cu
           size_text: s.sizeText, length: s.length, width: s.width, height: s.height,
           scorer_1: s.scorer[0], scorer_2: s.scorer[1], scorer_3: s.scorer[2],
           deckle: s.deckle, cut_length: s.cutLength, quantity: s.quantity, actual_quantity: s.actualQuantity,
-          cuts: s.cuts, ups: s.ups, description: s.description, link_mode: "create_job",
+          cuts: s.cuts, ups: s.ups, description: s.description, link_mode: "create_job", item_type: guessItemType(it.itemName, s.height),
         })),
       };
     }),

@@ -113,7 +113,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                   <TableCell>{i.line_no}</TableCell>
                   <TableCell>
                     <div className="font-medium">{i.description ?? i.product_name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{i.product_code}{i.status === "cancelled" && " · cancelled"}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{i.product_id ? i.product_code : <Badge variant="maintenance">Custom sheet</Badge>}{i.item_type !== "sheet" && i.item_type !== "box" && <Badge variant="outline" className="ml-1 capitalize">{i.item_type}</Badge>}{i.status === "cancelled" && " · cancelled"}</div>
                   </TableCell>
                   <TableCell className="hidden whitespace-normal text-xs text-muted-foreground lg:table-cell">
                     {[i.length, i.width, i.height].filter((x) => x != null).map((x) => formatNumber(x)).join(" × ")} {i.dimension_unit} · {i.ply} ply

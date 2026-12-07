@@ -76,7 +76,10 @@ const customers: MasterConfig = {
 // -----------------------------------------------------------------------------
 const productTypeOptions = [
   { value: "box", label: "Box" },
-  { value: "sheet", label: "Sheet" },
+  { value: "tray", label: "Tray" },
+  { value: "top", label: "Top" },
+  { value: "bottom", label: "Bottom" },
+  { value: "sheet", label: "Sheet (repeat)" },
   { value: "other", label: "Other" },
 ];
 const plyOptions = [
@@ -90,7 +93,7 @@ const products: MasterConfig = {
   table: "products",
   title: "Products",
   singular: "Product",
-  description: "Reusable box and sheet specifications: size, ply, GSM/BF build-up and board spec.",
+  description: "Repeat items — boxes, trays, tops, bottoms (and regular sheets): size, ply, GSM/BF build-up and board spec. One-off sheet sizes are entered on the order as custom sheets instead.",
   viewPermission: P.productsView,
   managePermission: P.productsManage,
   select: "*, customer:customers(customer_code, customer_name), unit:units(code, name)",
@@ -130,7 +133,7 @@ const products: MasterConfig = {
     { key: "customer", label: "Customer", path: "customer.customer_name", sortable: true, hideOnMobile: true },
     { key: "dimensions", label: "L × W × H", kind: "dimensions", hideOnMobile: true },
     { key: "ply", label: "Ply", sortable: true, align: "right" },
-    { key: "product_type", label: "Type", kind: "enum", enumLabels: { box: "Box", sheet: "Sheet", other: "Other" }, hideOnMobile: true },
+    { key: "product_type", label: "Type", kind: "enum", enumLabels: { box: "Box", tray: "Tray", top: "Top", bottom: "Bottom", sheet: "Sheet", other: "Other" }, hideOnMobile: true },
     { key: "is_active", label: "Status", kind: "active", sortable: true },
   ],
   filters: [
@@ -154,7 +157,7 @@ const products: MasterConfig = {
       gsm_config: opt("GSM configuration", 120),
       bf_config: opt("BF configuration", 120),
       board_spec: opt("Board specification", 300),
-      product_type: z.enum(["box", "sheet", "other"], { error: "Select a product type" }),
+      product_type: z.enum(["box", "tray", "top", "bottom", "sheet", "other"], { error: "Select a product type" }),
       unit_id: optUuid(),
       remarks: opt("Remarks", 1000),
     })
