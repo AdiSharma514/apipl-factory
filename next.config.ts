@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // PDF / Excel readers for the corrugation planning-sheet import run on the server only
+  serverExternalPackages: ["exceljs", "unpdf"],
+  experimental: {
+    serverActions: { bodySizeLimit: "10mb" },
+  },
   async headers() {
     return [
       {

@@ -9,7 +9,10 @@ import { cn } from "@/lib/utils";
 export function SidebarNav({ permissions, onNavigate }: { permissions: string[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   const can = (p?: string) => !p || permissions.includes(p);
-  const [mastersOpen, setMastersOpen] = useState(pathname.startsWith("/masters"));
+  const isActive = (c: { href: string; exact?: boolean }) => (c.exact ? pathname === c.href : pathname === c.href || pathname.startsWith(`${c.href}/`));
+  const [open, setOpen] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(navigation.filter((n) => n.children).map((n) => [n.title, n.children!.some((c) => isActive(c))])),
+  );
 
   return (
     <nav className="flex flex-col gap-0.5 px-3 py-4 text-[13.5px]" aria-label="Main">
@@ -21,7 +24,7 @@ export function SidebarNav({ permissions, onNavigate }: { permissions: string[];
             <div
               key={item.title}
               aria-disabled
-              title={`${item.title} — planned for Phase 2`}
+              title={`${item.title} — coming in a later phase`}
               className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-navy-300/50"
             >
               <Icon className="size-[18px] shrink-0" />
@@ -36,12 +39,13 @@ export function SidebarNav({ permissions, onNavigate }: { permissions: string[];
         if (item.children) {
           const visible = item.children.filter((c) => can(c.permission));
           if (visible.length === 0) return null;
-          const groupActive = visible.some((c) => pathname.startsWith(c.href));
+          const groupActive = visible.some((c) => isActive(c));
+          const mastersOpen = open[item.title] ?? false;
           return (
             <div key={item.title}>
               <button
                 type="button"
-                onClick={() => setMastersOpen((o) => !o)}
+                onClick={() => setOpen((o) => ({ ...o, [item.title]: !mastersOpen }))}
                 aria-expanded={mastersOpen}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-md px-3 py-2 text-navy-300 transition-colors hover:bg-navy-800 hover:text-white",
@@ -55,7 +59,7 @@ export function SidebarNav({ permissions, onNavigate }: { permissions: string[];
               {mastersOpen && (
                 <div className="ml-[21px] mt-0.5 flex flex-col border-l border-navy-700 pl-3">
                   {visible.map((c) => {
-                    const active = pathname.startsWith(c.href);
+                    const active = isActive(c);
                     return (
                       <Link
                         key={c.href}

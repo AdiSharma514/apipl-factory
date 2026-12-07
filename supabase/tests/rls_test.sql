@@ -269,7 +269,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Helper RPC
 -- ---------------------------------------------------------------------------
-select rls_test.eq('dispatch permission count', rls_test.count_as(:DISP::uuid, 'select public.get_my_permissions()'), 8);
+select rls_test.eq('dispatch permission count', rls_test.count_as(:DISP::uuid, 'select public.get_my_permissions()'), 10);
 select rls_test.eq('super admin has all permissions', rls_test.count_as(:SA::uuid, 'select public.get_my_permissions()'), (select count(*) from public.permissions));
 
 -- ---------------------------------------------------------------------------

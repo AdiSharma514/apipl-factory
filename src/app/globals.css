@@ -126,3 +126,12 @@
     transparent 9px
   );
 }
+
+/* Printing (corrugation plans, job sheets): hide navigation chrome */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body { background: #fff; }
+  aside, header, .no-print, [data-sonner-toaster] { display: none !important; }
+  main { padding: 0 !important; }
+  .print-pl-0 { padding-left: 0 !important; }
+}

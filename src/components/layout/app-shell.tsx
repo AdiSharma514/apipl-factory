@@ -79,9 +79,9 @@ export function AppShell({
         </SheetContent>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-[272px]">
+      <div className="print-pl-0 flex min-w-0 flex-1 flex-col lg:pl-[272px]">
         {environment === "demo" && (
-          <div className="bg-pending px-4 py-1 text-center text-xs font-semibold text-white">
+          <div className="no-print bg-pending px-4 py-1 text-center text-xs font-semibold text-white">
             DEMO ENVIRONMENT — sample data, not for real operations
           </div>
         )}
