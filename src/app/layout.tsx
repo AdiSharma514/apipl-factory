@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: { default: "APIPL Factory Management", template: "%s · APIPL" },
   description: "Production monitoring and dispatch management — Aditi Products (India) Private Limited",
   robots: { index: false, follow: false },
+  applicationName: "APIPL",
 };
 
 export const viewport: Viewport = {

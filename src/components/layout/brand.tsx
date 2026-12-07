@@ -1,26 +1,22 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
+import mark from "../../../public/brand/aditi-mark.png";
+import logo from "../../../public/brand/aditi-logo.png";
 
-/** APIPL mark: a box edge with a corrugated flute line. */
+/** Aditi Products box mark (transparent PNG). */
 export function BrandMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={cn("size-8", className)} aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="6" fill="var(--primary)" />
-      <path d="M7 11h18M7 21h18" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-      <path
-        d="M7 16c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <Image src={mark} alt="Aditi Products" className={cn("h-8 w-auto", className)} priority />;
+}
+
+/** Full "ADITI Products" logo — for dark (navy) backgrounds. */
+export function BrandLogo({ className }: { className?: string }) {
+  return <Image src={logo} alt="Aditi Products" className={cn("h-auto w-40", className)} priority />;
 }
 
 export function BrandLockup({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <BrandMark />
+      <BrandMark className="h-9" />
       {!compact && (
         <div className="leading-tight">
           <div className="text-[15px] font-bold tracking-wide text-white">APIPL</div>
