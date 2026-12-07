@@ -16,6 +16,7 @@ import { ReasonDialog } from "@/components/planning/reason-dialog";
 import { PlanSheetItem, PlanTotals, toSheetItem } from "@/components/corrugation/plan-sheet";
 import type { CalcSettings, Layer, SheetValues } from "@/lib/corrugation/types";
 import { fromIstInput } from "@/lib/planning/time";
+import type { ItemType } from "@/lib/corrugation/payload";
 import type { MachineOption, OperatorOption } from "@/lib/planning/types";
 import { formatDateTime, formatNumber } from "@/lib/utils";
 import { applyCorrugationPlan, cancelCorrugationPlan, saveCorrugationPlan } from "../actions";
@@ -24,7 +25,7 @@ export interface DbSize {
   id: string; item_id: string; line_no: number; size_text: string; length: number | null; width: number | null; height: number | null;
   scorer_1: number | null; scorer_2: number | null; scorer_3: number | null; deckle: number | null; cut_length: number | null;
   quantity: number | null; actual_quantity: number | null; cuts: number | null; ups: number | null; description: string | null;
-  link_mode: "create_job" | "link_job" | "none"; product_id: string | null; production_job_id: string | null; order_item_id: string | null;
+  link_mode: "create_job" | "link_job" | "none"; product_id: string | null; item_type: ItemType; production_job_id: string | null; order_item_id: string | null;
 }
 export interface DbItem {
   id: string; serial_no: number; item_name: string; ply: number | null; reel_inch: number | null; layers: Layer[]; sheet_values: Partial<SheetValues>;
@@ -32,11 +33,13 @@ export interface DbItem {
 }
 interface Plan { id: string; plan_number: string; plan_date: string; status: "draft" | "applied" | "cancelled"; source_file_name: string | null; source_type: string; apply_summary: Record<string, number> | null; applied_at: string | null; remarks: string | null }
 interface Cust { id: string; customer_code: string; customer_name: string }
-interface Prod { id: string; product_code: string; product_name: string; customer_id: string | null; length: number | null; width: number | null; height: number | null; ply: number }
+interface Prod { id: string; product_code: string; product_name: string; customer_id: string | null; length: number | null; width: number | null; height: number | null; ply: number; product_type: ItemType }
 interface Job { id: string; job_number: string; product_id: string; customer_id: string; planned_quantity: number; status: string; sales_order_id: string; order_number: string }
 
 type ItemDec = { customer: string; newName: string; po: string };            // customer: uuid | "new"
-type SizeDec = { mode: DbSize["link_mode"]; product: string; job: string };  // product: uuid | "" (create)
+type SizeDec = { mode: DbSize["link_mode"]; type: ItemType; product: string; job: string };  // product: uuid | "" (create / custom sheet)
+
+const TYPE_LABEL: Record<ItemType, string> = { box: "Box", tray: "Tray", top: "Top", bottom: "Bottom", sheet: "Sheet", other: "Other" };
 
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
 const sameDims = (p: Prod, s: DbSize, ply: number | null) =>
@@ -57,7 +60,8 @@ export function PlanReview({
   const [sizeDec, setSizeDec] = useState<Record<string, SizeDec>>(() =>
     Object.fromEntries(items.flatMap((i) => i.sizes.map((s) => {
       const auto = !s.product_id && i.customer_id ? products.find((p) => p.customer_id === i.customer_id && sameDims(p, s, i.ply)) : undefined;
-      return [s.id, { mode: s.link_mode, product: s.product_id ?? auto?.id ?? "", job: s.production_job_id ?? "" }];
+      const keep = s.item_type === "sheet" ? (s.product_id ?? "") : (s.product_id ?? auto?.id ?? "");
+      return [s.id, { mode: s.link_mode, type: s.item_type, product: keep, job: s.production_job_id ?? "" }];
     }))));
   const [saving, startSave] = useTransition();
   const [applyOpen, setApplyOpen] = useState(false);
@@ -82,7 +86,7 @@ export function PlanReview({
             return {
               size_text: s.size_text, length: s.length, width: s.width, height: s.height, scorer_1: s.scorer_1, scorer_2: s.scorer_2, scorer_3: s.scorer_3,
               deckle: s.deckle, cut_length: s.cut_length, quantity: s.quantity, actual_quantity: s.actual_quantity, cuts: s.cuts, ups: s.ups,
-              description: s.description, link_mode: z.mode, product_id: z.mode === "create_job" && z.product ? z.product : null,
+              description: s.description, link_mode: z.mode, item_type: z.type, product_id: z.mode === "create_job" && z.product ? z.product : null,
               production_job_id: z.mode === "link_job" && z.job ? z.job : null,
             };
           }),
@@ -143,6 +147,12 @@ export function PlanReview({
           return (
             <div key={s.id} className="grid gap-2 rounded-md border bg-card p-2 sm:grid-cols-12 sm:items-end">
               <div className="text-sm font-medium tabular-nums sm:col-span-2">{s.size_text}<div className="text-xs font-normal text-muted-foreground">{formatNumber(s.actual_quantity ?? s.quantity, 0)} pcs</div></div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Type</Label>
+                <NativeSelect value={z.type} onChange={(e) => set({ type: e.target.value as ItemType, product: "" })}>
+                  {(Object.keys(TYPE_LABEL) as ItemType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+                </NativeSelect>
+              </div>
               <div className="space-y-1 sm:col-span-3">
                 <Label className="text-xs">Action</Label>
                 <NativeSelect value={z.mode} onChange={(e) => set({ mode: e.target.value as SizeDec["mode"] })}>
@@ -152,16 +162,16 @@ export function PlanReview({
                 </NativeSelect>
               </div>
               {z.mode === "create_job" && (
-                <div className="space-y-1 sm:col-span-7">
+                <div className="space-y-1 sm:col-span-5">
                   <Label className="text-xs">Product</Label>
                   <NativeSelect value={z.product} onChange={(e) => set({ product: e.target.value })}>
-                    <option value="">➕ Create new product from this line</option>
-                    {custProducts.map((p) => <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{sameDims(p, s, i.ply) ? " ✓ same size" : ""}</option>)}
+                    <option value="">{z.type === "sheet" ? "Custom sheet — no product (size & spec kept on the order line)" : `➕ Create new ${TYPE_LABEL[z.type].toLowerCase()} product from this line`}</option>
+                    {custProducts.filter((p) => (z.type === "sheet") === (p.product_type === "sheet")).map((p) => <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{sameDims(p, s, i.ply) ? " ✓ same size" : ""}</option>)}
                   </NativeSelect>
                 </div>
               )}
               {z.mode === "link_job" && (
-                <div className="space-y-1 sm:col-span-7">
+                <div className="space-y-1 sm:col-span-5">
                   <Label className="text-xs">Job</Label>
                   <NativeSelect value={z.job} onChange={(e) => set({ job: e.target.value })}>
                     <option value="">Select open job…</option>
@@ -191,7 +201,8 @@ export function PlanReview({
 
   const counts = {
     newCustomers: newNames.length,
-    newProducts: items.reduce((t, i) => t + i.sizes.filter((s) => sizeDec[s.id].mode === "create_job" && !sizeDec[s.id].product).length, 0),
+    newProducts: items.reduce((t, i) => t + i.sizes.filter((s) => sizeDec[s.id].mode === "create_job" && !sizeDec[s.id].product && sizeDec[s.id].type !== "sheet").length, 0),
+    customSheets: items.reduce((t, i) => t + i.sizes.filter((s) => sizeDec[s.id].mode === "create_job" && !sizeDec[s.id].product && sizeDec[s.id].type === "sheet").length, 0),
     jobs: items.reduce((t, i) => t + i.sizes.filter((s) => sizeDec[s.id].mode === "create_job").length, 0),
     links: items.reduce((t, i) => t + i.sizes.filter((s) => sizeDec[s.id].mode === "link_job").length, 0),
   };
@@ -208,7 +219,7 @@ export function PlanReview({
           {plan.status === "applied" && plan.apply_summary && (
             <span className="text-sm text-muted-foreground">
               <CheckCircle2 className="mr-1 inline size-4 text-running" />
-              {plan.applied_at && formatDateTime(plan.applied_at)} · {plan.apply_summary.customers} customers, {plan.apply_summary.products} products, {plan.apply_summary.orders} orders, {plan.apply_summary.jobs} jobs created · {plan.apply_summary.scheduled} booked on corrugator
+              {plan.applied_at && formatDateTime(plan.applied_at)} · {plan.apply_summary.customers} customers, {plan.apply_summary.products} products, {plan.apply_summary.custom_sheets ?? 0} custom sheets, {plan.apply_summary.orders} orders, {plan.apply_summary.jobs} jobs created · {plan.apply_summary.scheduled} booked on corrugator
             </span>
           )}
           <div className="ml-auto flex flex-wrap gap-2">
@@ -258,7 +269,7 @@ export function PlanReview({
 function ApplyDialog({
   plan, counts, machines, operators, canSchedule, onClose, onApply,
 }: {
-  plan: Plan; counts: { newCustomers: number; newProducts: number; jobs: number; links: number };
+  plan: Plan; counts: { newCustomers: number; newProducts: number; customSheets: number; jobs: number; links: number };
   machines: (MachineOption & { capacity: number | null; capacity_basis: string | null })[]; operators: OperatorOption[]; canSchedule: boolean;
   onClose: () => void; onApply: (schedule: Record<string, unknown> | null) => Promise<boolean>;
 }) {
@@ -281,7 +292,8 @@ function ApplyDialog({
         <DialogBody className="space-y-4">
           <ul className="space-y-1 rounded-md bg-muted/60 p-3 text-sm">
             {counts.newCustomers > 0 && <li>• Create <b>{counts.newCustomers}</b> new customer(s)</li>}
-            {counts.newProducts > 0 && <li>• Create <b>{counts.newProducts}</b> new product(s) with GSM/BF/board spec from the sheet</li>}
+            {counts.newProducts > 0 && <li>• Create <b>{counts.newProducts}</b> new product(s) (boxes / trays / tops / bottoms) with GSM/BF/board spec</li>}
+            {counts.customSheets > 0 && <li>• Add <b>{counts.customSheets}</b> custom sheet line(s) — no products created, size and spec stay on the order</li>}
             <li>• Create / extend confirmed customer orders (grouped by customer + PO)</li>
             <li>• Create <b>{counts.jobs}</b> production job(s), each with a Corrugation step</li>
             {counts.links > 0 && <li>• Link <b>{counts.links}</b> line(s) to existing jobs</li>}

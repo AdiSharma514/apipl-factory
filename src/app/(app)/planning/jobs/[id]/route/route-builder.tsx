@@ -42,6 +42,10 @@ const TEMPLATES: { name: string; codes: string[] }[] = [
   { name: "Route A — Corrugation → Printing → Slotting → Stitching → FG", codes: ["CORR", "PRN", "SLT", "STC", "FG"] },
   { name: "Route B — Corrugation → Printing → Die Cutting → Pasting → QC → FG", codes: ["CORR", "PRN", "DIE", "PST", "QC", "FG"] },
   { name: "Route C — Printing → Slotting → Stitching → FG (sheets from stock)", codes: ["PRN", "SLT", "STC", "FG"] },
+  { name: "Sheet — direct dispatch: Corrugation → FG", codes: ["CORR", "FG"] },
+  { name: "Sheet — Corrugation → Printing → Die Cutting → FG", codes: ["CORR", "PRN", "DIE", "FG"] },
+  { name: "Sheet — Corrugation → Printing → Folder Gluing → FG", codes: ["CORR", "PRN", "FGL", "FG"] },
+  { name: "Sheet — Corrugation → Stitching → FG", codes: ["CORR", "STC", "FG"] },
 ];
 
 const LOCKED = ["completed", "in_progress", "skipped"];

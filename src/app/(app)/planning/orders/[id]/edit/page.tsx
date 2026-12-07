@@ -33,10 +33,10 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
           id: o.id, status: o.status, order_number: o.order_number, customer_id: o.customer_id, customer_po_number: o.customer_po_number,
           po_date: s(o.po_date), order_date: s(o.order_date), delivery_date: s(o.delivery_date), payment_terms: s(o.payment_terms), remarks: s(o.remarks),
           items: ((items ?? []) as OrderItemRow[]).map<ItemValues>((i) => ({
-            key: i.id, id: i.id, line_no: i.line_no, product_id: i.product_id, description: s(i.description), length: s(i.length), width: s(i.width),
+            key: i.id, id: i.id, line_no: i.line_no, product_id: i.product_id ?? "", description: s(i.description), length: s(i.length), width: s(i.width),
             height: s(i.height), dimension_unit: i.dimension_unit, ply: s(i.ply), gsm_config: s(i.gsm_config), bf_config: s(i.bf_config),
             board_spec: s(i.board_spec), ordered_quantity: s(Number(i.ordered_quantity)), unit_id: s(i.unit_id), delivery_date: s(i.delivery_date),
-            remarks: s(i.remarks), job_quantity: Number(i.job_quantity),
+            remarks: s(i.remarks), job_quantity: Number(i.job_quantity), custom: !i.product_id,
           })),
         }}
       />

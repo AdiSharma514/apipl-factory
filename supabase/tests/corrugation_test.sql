@@ -58,8 +58,15 @@ end $$;
 insert into r(name, passed, detail) select 'plan marked applied with summary', status = 'applied', apply_summary::text from public.corrugation_plans where id = (select id from pl);
 insert into r(name, passed, detail) select '5 customers created (ACME merged)', count(*) = 5, string_agg(customer_code || '=' || customer_name, ', ' order by customer_name)
   from public.customers where customer_name in ('DEEP JYOTI', 'JYOTI KIRAN', 'ACME', 'HARSHA PRODUCTS', 'SATKAR PACKAGING');
-insert into r(name, passed, detail) select '24 products created with GSM/BF', count(*) = 24 and count(*) filter (where gsm_config is not null and bf_config is not null) = 24,
-  count(*) || ' (with gsm ' || count(*) filter (where gsm_config is not null) || ')' from public.products where remarks like 'Created from corrugation plan%';
+insert into r(name, passed, detail) select 'only the 7 box lines create products (with GSM/BF)', count(*) = 7 and count(*) filter (where gsm_config is not null and bf_config is not null) = 7
+  and bool_and(product_type = 'box'), count(*) || ' (with gsm ' || count(*) filter (where gsm_config is not null) || ')' from public.products where remarks like 'Created from corrugation plan%';
+insert into r(name, passed, detail) select '17 sheet lines are custom sheets (no product) with full spec', count(*) = 17
+  and bool_and(product_id is null and length is not null and width is not null and gsm_config is not null and board_spec like '%Sheet%'), count(*)::text || ' e.g. ' || min(description)
+  from public.order_items where item_type = 'sheet';
+insert into r(name, passed, detail) select 'custom sheet jobs carry frozen spec', count(*) = 17 and bool_and(specification->>'item_type' = 'sheet' and specification->>'gsm_config' is not null),
+  count(*)::text from public.production_jobs where product_id is null;
+insert into r(name, passed, detail) select 'apply summary counts custom sheets', (apply_summary->>'custom_sheets')::int = 17 and (apply_summary->>'products')::int = 7, apply_summary::text
+  from public.corrugation_plans where id = (select id from pl);
 insert into r(name, passed, detail) select '3-ply product GSM in master format', gsm_config = '220/180/140' and bf_config = '20/20/18', gsm_config || ' ' || bf_config
   from public.products where product_name = 'DEEP JYOTI- 500ML X 24POUCH';
 insert into r(name, passed, detail) select '6 orders (Satkar split by PO-428 / plan)', count(*) = 6, string_agg(customer_po_number || ':' || status, ', ') from public.sales_orders;
@@ -106,6 +113,35 @@ insert into r(name, passed, detail) select 'repeat PO reuses existing order (no 
   from public.sales_orders o join public.customers c on c.id = o.customer_id where c.customer_name = 'SATKAR PACKAGING' and o.customer_po_number = 'PO-428';
 insert into r(name, passed, detail) select 'existing order now has 16 items', count(*) = 16, count(*)::text
   from public.order_items i join public.sales_orders o on o.id = i.sales_order_id where o.customer_po_number = 'PO-428';
+
+-- 5. Order entry rules for item types
+do $$
+declare cust uuid := (select id from public.customers where customer_name = 'ACME');
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+  begin
+    perform public.save_sales_order(null, jsonb_build_object('customer_id', cust, 'customer_po_number', 'T-BOX-NOPROD'),
+      jsonb_build_array(jsonb_build_object('item_type', 'box', 'ordered_quantity', 10, 'ply', 3, 'length', 100, 'width', 100)));
+    insert into r(name, passed, detail) values ('box without a product is rejected', false, 'saved');
+  exception when others then insert into r(name, passed, detail) values ('box without a product is rejected', sqlerrm ~ 'product', sqlerrm);
+  end;
+  begin
+    perform public.save_sales_order(null, jsonb_build_object('customer_id', cust, 'customer_po_number', 'T-SHEET-NOSIZE'),
+      jsonb_build_array(jsonb_build_object('item_type', 'sheet', 'ordered_quantity', 10, 'ply', 3)));
+    insert into r(name, passed, detail) values ('custom sheet without size is rejected', false, 'saved');
+  exception when others then insert into r(name, passed, detail) values ('custom sheet without size is rejected', sqlerrm ~ 'size', sqlerrm);
+  end;
+  begin
+    perform public.save_sales_order(null, jsonb_build_object('customer_id', cust, 'customer_po_number', 'T-SHEET-OK'),
+      jsonb_build_array(jsonb_build_object('item_type', 'sheet', 'ordered_quantity', 500, 'ply', 5, 'length', 1200, 'width', 900, 'gsm_config', '180/120/150/120/180')));
+    insert into r(name, passed, detail) select 'manual custom sheet order line saved', true, description from public.order_items i join public.sales_orders o on o.id = i.sales_order_id where o.customer_po_number = 'T-SHEET-OK';
+  exception when others then insert into r(name, passed, detail) values ('manual custom sheet order line saved', false, sqlerrm);
+  end;
+  perform pg_temp.reset();
+end $$;
+insert into public.products (product_code, product_name, ply, product_type) values ('T-TRAY-1', 'Test tray', 3, 'tray'), ('T-TOP-1', 'Test top', 3, 'top'), ('T-BOT-1', 'Test bottom', 5, 'bottom');
+insert into r(name, passed, detail) select 'tray / top / bottom product types available', count(*) = 3, string_agg(product_type::text, ',') from public.products where product_code like 'T-%-1';
+insert into r(name, passed, detail) select 'Folder Gluing process added', count(*) = 1, null from public.processes where process_code = 'FGL';
 
 \set QUIET off
 \echo ===== CORRUGATION PLAN TEST =====
