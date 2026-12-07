@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BrandMark } from "@/components/layout/brand";
+import { BrandLogo, BrandMark } from "@/components/layout/brand";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -9,9 +9,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <section className="flute-texture relative hidden flex-col justify-between overflow-hidden bg-navy-900 p-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <BrandMark className="size-10" />
-          <div>
+        <div className="flex items-end gap-5">
+          <BrandLogo className="w-36" />
+          <div className="mb-1 border-l border-navy-700 pl-5">
             <div className="text-lg font-bold tracking-wide">APIPL</div>
             <div className="text-xs uppercase tracking-[0.14em] text-navy-300">Factory Management System</div>
           </div>
@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="flex items-center justify-center bg-background px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <BrandMark className="size-10" />
+            <span className="rounded-lg bg-navy-900 p-1.5"><BrandMark className="h-9" /></span>
             <div>
               <div className="text-lg font-bold tracking-wide text-navy-900">APIPL</div>
               <div className="text-xs text-muted-foreground">Factory Management System</div>
