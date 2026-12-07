@@ -1,0 +1,57 @@
+import {
+  LayoutDashboard,
+  CalendarRange,
+  Activity,
+  Layers,
+  PackageCheck,
+  Truck,
+  BarChart3,
+  Database,
+  Users,
+  ScrollText,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
+import { P } from "./permissions";
+
+export interface NavChild {
+  title: string;
+  href: string;
+  permission: string;
+}
+
+export interface NavItem {
+  title: string;
+  href?: string;
+  icon: LucideIcon;
+  permission?: string;
+  /** Not built yet — rendered disabled with a "Soon" tag (tooltip: Phase 2), never as a fake page. */
+  comingSoon?: boolean;
+  children?: NavChild[];
+}
+
+export const navigation: NavItem[] = [
+  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: P.dashboardView },
+  { title: "Production Planning", icon: CalendarRange, comingSoon: true },
+  { title: "Live Machine Monitoring", icon: Activity, comingSoon: true },
+  { title: "Work In Progress", icon: Layers, comingSoon: true },
+  { title: "Finished Goods", icon: PackageCheck, comingSoon: true },
+  { title: "Dispatch & Loading", icon: Truck, comingSoon: true },
+  { title: "Reports & Analytics", icon: BarChart3, comingSoon: true },
+  {
+    title: "Masters",
+    icon: Database,
+    children: [
+      { title: "Customers", href: "/masters/customers", permission: P.customersView },
+      { title: "Products", href: "/masters/products", permission: P.productsView },
+      { title: "Machines", href: "/masters/machines", permission: P.machinesView },
+      { title: "Processes", href: "/masters/processes", permission: P.processesView },
+      { title: "Operators", href: "/masters/operators", permission: P.operatorsView },
+      { title: "Shifts", href: "/masters/shifts", permission: P.shiftsView },
+      { title: "Units", href: "/masters/units", permission: P.unitsView },
+    ],
+  },
+  { title: "User Management", href: "/users", icon: Users, permission: P.usersView },
+  { title: "Audit Logs", href: "/audit-logs", icon: ScrollText, permission: P.auditView },
+  { title: "Settings", href: "/settings", icon: Settings, permission: P.settingsView },
+];

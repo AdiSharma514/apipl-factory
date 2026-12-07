@@ -1,0 +1,180 @@
+# APIPL Factory Management System — Phase 1 Architecture
+
+Aditi Products (India) Private Limited · Corrugated box manufacturing · Automatic 5-ply corrugation plant
+
+Phase 1 covers the foundation: authentication, roles and permissions enforced in PostgreSQL (RLS), user management, all master data modules, audit logging, application shell and navigation. Production planning, live monitoring, WIP, FG, dispatch and reports are **not** built in this phase. They appear in the sidebar as disabled "Soon" items.
+
+---
+
+## 1. Project folder structure
+
+```
+apipl/
+├── docs/
+│   ├── ARCHITECTURE.md          ← this file
+│   └── DEPLOYMENT.md            ← Supabase + Vercel setup, first super admin
+├── supabase/
+│   ├── config.toml              ← Supabase CLI config (local dev)
+│   ├── migrations/
+│   │   ├── 20261207000100_foundation.sql      extensions, enums, helpers, plants
+│   │   ├── 20261207000200_access_control.sql  roles, permissions, profiles, auth hooks
+│   │   ├── 20261207000300_masters.sql         units, customers, products, processes,
+│   │   │                                      machines, operators, shifts, settings
+│   │   ├── 20261207000400_audit.sql           audit_logs + generic audit trigger
+│   │   ├── 20261207000500_rls.sql             all RLS policies + grants
+│   │   └── 20261207000600_reference_data.sql  roles/permissions matrix, plant, units,
+│   │                                          processes, initial machines (real config)
+│   ├── seed.sql                 ← DEMO ONLY (customers/products/operators); run by
+│   │                              `supabase db reset` locally, never pushed to prod
+│   └── tests/
+│       ├── rls_test.sql         ← 64 role-by-role RLS assertions
+│       └── supabase_shim.sql    ← emulates Supabase auth for plain-Postgres CI
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx, globals.css
+│   │   ├── login/               ← sign-in page + server action
+│   │   ├── auth/actions.ts      ← sign-out server action
+│   │   └── (app)/               ← authenticated shell (sidebar + topbar)
+│   │       ├── layout.tsx
+│   │       ├── dashboard/
+│   │       ├── masters/{customers,products,machines,processes,operators,shifts,units}/
+│   │       ├── users/
+│   │       ├── audit-logs/
+│   │       └── settings/        ← app settings + role/permission matrix
+│   ├── components/
+│   │   ├── ui/                  ← shadcn/ui primitives (button, input, dialog, table…)
+│   │   ├── layout/              ← sidebar, topbar, mobile nav
+│   │   ├── data-table/          ← reusable table w/ search, filters, sorting, paging
+│   │   └── masters/             ← generic master list + form driven by config
+│   ├── lib/
+│   │   ├── supabase/{client,server,admin,middleware}.ts
+│   │   ├── auth/session.ts      ← getSessionContext(), requirePermission()
+│   │   ├── permissions.ts       ← permission code constants (mirrors DB seed)
+│   │   ├── navigation.ts        ← sidebar definition
+│   │   ├── masters/             ← per-module field config + zod schemas
+│   │   └── utils.ts
+│   ├── hooks/use-realtime-refresh.ts ← Supabase Realtime → refresh server data
+│   └── proxy.ts                 ← Next 16 request proxy: session refresh + auth redirect
+├── .env.example
+└── package.json
+```
+
+---
+
+## 2. Database schema and relationships
+
+Conventions applied to every business table:
+
+- `id uuid primary key default gen_random_uuid()`
+- `created_at / updated_at timestamptz` (stored in UTC, displayed in Asia/Kolkata)
+- `created_by / updated_by uuid → profiles.id`, filled by trigger from `auth.uid()` (cannot be spoofed by the client)
+- `is_active boolean`: master records are **deactivated, not deleted**. No DELETE policy exists on master tables, so history stays intact.
+- Quantities and dimensions use `numeric(p,s)`, not floats.
+- Case-insensitive unique codes (`unique (lower(code))`) and trigram/btree indexes on searched columns.
+- `plant_id` on plant-scoped tables (machines, operators, shifts, profiles, settings) for multi-plant expansion.
+
+### Access control
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `plants` | code, name, address, is_active | One row now: P01 Main Plant |
+| `roles` | code, name, description, is_system | super_admin, manager, planning_entry, production_entry, dispatch_entry |
+| `permissions` | code, module, description | e.g. `customers.view`, `customers.manage`, `users.manage` |
+| `role_permissions` | role_id → roles, permission_id → permissions | Editable matrix (Super Admin only) |
+| `profiles` | id → auth.users, full_name, email, phone, role_id → roles, plant_id → plants, is_active | One row per login. Created automatically by trigger on `auth.users` insert, with **no role** (no access) until an admin assigns one |
+
+### Masters (Phase 1)
+
+| Table | Key columns | Relationships |
+|---|---|---|
+| `units` | code, name, unit_type (count/weight/length/area/volume) | — |
+| `customers` | customer_code, customer_name, gst_number (validated format), billing_address, shipping_address, contact_person, mobile, email, payment_terms, is_active | — |
+| `products` | product_code, product_name, customer_id?, length/width/height numeric(10,2), dimension_unit, ply (3/5/7), gsm_config, bf_config, board_spec, product_type (box/sheet/other), unit_id, remarks, is_active | customer_id → customers (optional), unit_id → units |
+| `processes` | process_code, process_name, sequence_no, description, is_active | — |
+| `machines` | plant_id, machine_code, machine_name, department, machine_type, process_id?, capacity numeric(12,2), capacity_unit_id?, capacity_basis (per_hour/per_shift/per_day), default_operator_id?, current_status (running/idle/breakdown/maintenance), status_changed_at, remarks, is_active | process_id → processes, capacity_unit_id → units, default_operator_id → operators |
+| `shifts` | plant_id, shift_code, shift_name, start_time, end_time, is_active | Overnight shifts allowed (end < start) |
+| `operators` | plant_id, employee_id, employee_name, department, designation, mobile, assigned_machine_id?, shift_id?, is_active | assigned_machine_id → machines, shift_id → shifts |
+| `application_settings` | plant_id?, key, value jsonb, description | unique (plant_id, key) nulls not distinct |
+| `audit_logs` | occurred_at, user_id, username, action (INSERT/UPDATE/DELETE), module, record_id, old_values jsonb, new_values jsonb, changed_fields text[] | Append-only |
+
+Machines ↔ operators is intentionally two-directional and nullable: a machine has a *default* operator; an operator has an *assigned* machine. They can differ (relief operators).
+
+### Phase 2 tables (designed for, not created yet)
+
+The masters above already provide every foreign key these will need:
+
+```
+sales_orders ─< order_items >─ products
+order_items ─< production_jobs ─< job_operations >─ processes
+job_operations ─< machine_assignments >─ machines
+machines ─< machine_status_logs           (current_status on machines becomes a cached value)
+job_operations ─< production_entries >─ operators, shifts
+machines ─< downtime_entries
+job_operations ─< job_operation_transfers (WIP movement between processes)
+job_operations ─< quality_checks
+products ─< fg_transactions >─ fg_locations   (ledger; stock = sum of movements)
+customers ─< dispatch_orders ─< dispatch_items >─ products
+dispatch_orders ─< loading_entries >─ vehicles
+dispatch_orders ─< dispatch_documents (Supabase Storage paths)
+profiles ─< notifications
+```
+
+Each Phase 2 table will get the same conventions plus the generic audit trigger. Permissions for them (`planning.manage`, `production.entry`, `dispatch.entry`, etc.) are seeded now, so the role matrix doesn't change when Phase 2 ships.
+
+---
+
+## 3. Authentication and permission design
+
+**Authentication:** Supabase Auth with email and password. Public sign-up is **disabled**; only Super Admin or Manager create accounts from User Management. That calls the Auth Admin API on the server with the service-role key, which never reaches the browser. Sessions use HTTP-only cookies via `@supabase/ssr`. `src/proxy.ts` refreshes the session on every request and redirects anonymous users to `/login`.
+
+**Authorisation lives in the database:**
+
+```
+auth.uid() → profiles(role_id, plant_id, is_active) → role_permissions → permissions.code
+```
+
+- `public.has_permission(code text) → boolean`: `SECURITY DEFINER`, `STABLE`. Returns false for inactive or role-less users and true for every code for `super_admin`.
+- Every RLS policy calls `has_permission(...)`. Reads need `<module>.view` and inserts/updates need `<module>.manage`. Plant-scoped tables also require `plant_id = current_plant_id()` (Super Admin sees all plants).
+- **No DELETE policies** on masters (deactivate instead). `audit_logs` has a SELECT policy only, and a trigger also raises an exception on any UPDATE/DELETE/TRUNCATE, even from the table owner.
+- **Privilege-escalation guard** (trigger on `profiles`):
+  - Only users with `users.manage` can change role, plant or active status.
+  - Nobody can change their own role or deactivate themselves.
+  - A Manager cannot grant `super_admin`/`manager`, or edit a Super Admin's or another Manager's profile.
+  - Only Super Admin can edit `roles` / `role_permissions` / `settings.manage`.
+- The frontend reads the same permission list once per request (`get_my_permissions()` RPC). It uses it to hide navigation and buttons and to block pages server-side. That is convenience only: the database is the gatekeeper.
+
+### Default role matrix (editable by Super Admin in Settings)
+
+| Permission | Super Admin | Manager | Planning | Production | Dispatch |
+|---|:-:|:-:|:-:|:-:|:-:|
+| dashboard.view | ✓ | ✓ | ✓ | ✓ | ✓ |
+| customers.view / manage | ✓/✓ | ✓/✓ | ✓/✓ | – | ✓/– |
+| products.view / manage | ✓/✓ | ✓/✓ | ✓/✓ | ✓/– | ✓/– |
+| machines.view / manage | ✓/✓ | ✓/✓ | ✓/– | ✓/– | – |
+| processes.view / manage | ✓/✓ | ✓/✓ | ✓/– | ✓/– | – |
+| operators.view / manage | ✓/✓ | ✓/✓ | ✓/– | ✓/– | – |
+| shifts.view / manage | ✓/✓ | ✓/✓ | ✓/– | ✓/– | ✓/– |
+| units.view / manage | ✓/✓ | ✓/✓ | ✓/– | ✓/– | ✓/– |
+| users.view / manage | ✓/✓ | ✓/✓ (operational roles only) | – | – | – |
+| audit.view | ✓ | ✓ | – | – | – |
+| settings.view / manage | ✓/✓ | ✓/– | – | – | – |
+| Phase 2: orders, planning, machine_allocation, production, wip, fg, dispatch, reports | seeded to match the brief | | | | |
+
+### Audit logging
+
+A single generic trigger function `app_private.log_change()` is attached `AFTER INSERT OR UPDATE OR DELETE` to every master table and to `profiles`, `roles` and `role_permissions`. It records the user ID, username (snapshot), action, module, record ID, full old and new JSON, the list of changed fields, and a timestamp. Admin password resets are logged through `log_user_admin_event()`. The trigger runs `SECURITY DEFINER`, so users can't skip it, and it runs in the same transaction as the change, so a rolled-back change leaves no log row.
+
+---
+
+## 4. Implementation sequence
+
+1. Migrations: helpers → access control → masters → audit → RLS → reference data
+2. RLS test suite run on Postgres (each role: allowed and denied reads/writes, escalation attempts, audit immutability)
+3. Next.js shell: Supabase SSR clients, proxy, login/logout, permission context
+4. Layout: navy sidebar (collapsible, mobile drawer), topbar, design tokens
+5. User Management (create user, assign role/plant, activate/deactivate, reset password)
+6. Generic master module (searchable, filterable, sortable table + validated form) → Customers, Products, Machines, Processes, Operators, Shifts, Units
+7. Audit log viewer (filters by module/user/action/date, diff view)
+8. Settings (company info, role-permission matrix)
+9. Dashboard (live counts and machine status board from real master data, recent activity)
+10. Typecheck, production build, responsive check

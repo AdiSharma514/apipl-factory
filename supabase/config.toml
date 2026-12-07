@@ -1,0 +1,26 @@
+# Supabase CLI configuration (local development). Values not listed use CLI defaults.
+project_id = "apipl"
+
+[api]
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+major_version = 17
+
+[db.seed]
+# DEMO data — applied only by `supabase db reset` on a local/demo database
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[auth]
+site_url = "http://localhost:3000"
+# Accounts are created by administrators only
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
