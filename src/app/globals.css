@@ -54,6 +54,14 @@
   --status-idle-bg: #eef1f5;
   --status-maintenance: #2f6fd6;
   --status-maintenance-bg: #e8f0fd;
+  /* Live machine monitoring (Phase 3): planned blue, changeover orange,
+     maintenance purple, stopped dark grey */
+  --status-changeover: #dd6b10;
+  --status-changeover-bg: #fff0e3;
+  --status-service: #7c3aed;
+  --status-service-bg: #f1eafe;
+  --status-stopped: #374151;
+  --status-stopped-bg: #e3e6ea;
 }
 
 @theme inline {
@@ -96,6 +104,12 @@
   --color-idle-bg: var(--status-idle-bg);
   --color-maintenance: var(--status-maintenance);
   --color-maintenance-bg: var(--status-maintenance-bg);
+  --color-changeover: var(--status-changeover);
+  --color-changeover-bg: var(--status-changeover-bg);
+  --color-service: var(--status-service);
+  --color-service-bg: var(--status-service-bg);
+  --color-stopped: var(--status-stopped);
+  --color-stopped-bg: var(--status-stopped-bg);
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);

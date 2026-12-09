@@ -48,7 +48,7 @@ const TEMPLATES: { name: string; codes: string[] }[] = [
   { name: "Sheet — Corrugation → Stitching → FG", codes: ["CORR", "STC", "FG"] },
 ];
 
-const LOCKED = ["completed", "in_progress", "skipped"];
+const LOCKED = ["completed", "in_progress", "partially_completed", "skipped"];
 
 export function RouteBuilder({
   job, operations, processes, machines, operators, canAllocate, canApprove,

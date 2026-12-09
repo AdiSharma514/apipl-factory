@@ -18,6 +18,9 @@ const machineStatusOptions = [
   { value: "running", label: "Running" },
   { value: "breakdown", label: "Breakdown" },
   { value: "maintenance", label: "Maintenance" },
+  { value: "planned", label: "Planned" },
+  { value: "changeover", label: "Changeover" },
+  { value: "stopped", label: "Stopped" },
 ];
 
 // -----------------------------------------------------------------------------
@@ -183,7 +186,7 @@ const machines: MasterConfig = {
   table: "machines",
   title: "Machines",
   singular: "Machine",
-  description: "Plant machines, capacities and default operators. Add new machines here without code changes.",
+  description: "Plant machines, capacities and default operators. Machine status is changed from Live Machine Monitoring, where every change is logged.",
   viewPermission: P.machinesView,
   managePermission: P.machinesManage,
   select:
@@ -212,7 +215,6 @@ const machines: MasterConfig = {
       ],
     },
     { name: "default_operator_id", label: "Default Operator", type: "select", lookup: "operators", section: "Operation" },
-    { name: "current_status", label: "Current Status", type: "select", required: true, options: machineStatusOptions },
     { name: "remarks", label: "Remarks", type: "textarea", span: 3 },
   ],
   columns: [
@@ -231,7 +233,7 @@ const machines: MasterConfig = {
   ],
   writable: [
     "machine_code", "machine_name", "department", "machine_type", "process_id", "capacity", "capacity_unit_id",
-    "capacity_basis", "default_operator_id", "current_status", "remarks",
+    "capacity_basis", "default_operator_id", "remarks",
   ],
   schema: z.object({
     machine_code: code("Machine code", 20, /^[A-Z0-9_-]+$/),
@@ -243,7 +245,6 @@ const machines: MasterConfig = {
     capacity_unit_id: optUuid(),
     capacity_basis: z.enum(["per_hour", "per_shift", "per_day"]),
     default_operator_id: optUuid(),
-    current_status: z.enum(["running", "idle", "breakdown", "maintenance"]),
     remarks: opt("Remarks", 1000),
   }),
 };

@@ -47,11 +47,20 @@ export const navigation: NavItem[] = [
       { title: "Gantt Chart", href: "/planning/gantt", permission: "planning.view" },
     ],
   },
-  { title: "Live Machine Monitoring", icon: Activity, comingSoon: true },
-  { title: "Work In Progress", icon: Layers, comingSoon: true },
+  {
+    title: "Live Machine Monitoring",
+    icon: Activity,
+    children: [
+      { title: "Machine Board", href: "/production", permission: "production.view", exact: true },
+      { title: "Record Production", href: "/production/entry", permission: "production.entry" },
+      { title: "Production Entries", href: "/production/entries", permission: "production.view" },
+      { title: "Downtime", href: "/production/downtime", permission: "production.view" },
+    ],
+  },
+  { title: "Work In Progress", href: "/wip", icon: Layers, permission: "wip.view" },
   { title: "Finished Goods", icon: PackageCheck, comingSoon: true },
   { title: "Dispatch & Loading", icon: Truck, comingSoon: true },
-  { title: "Reports & Analytics", icon: BarChart3, comingSoon: true },
+  { title: "Reports & Analytics", href: "/reports", icon: BarChart3, permission: "reports.view" },
   {
     title: "Masters",
     icon: Database,

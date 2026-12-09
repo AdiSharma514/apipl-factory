@@ -15,7 +15,7 @@ export function PriorityBadge({ priority }: { priority: JobPriority }) {
   return <Badge variant={m.variant}>{m.label}</Badge>;
 }
 export function OperationStatusBadge({ status }: { status: OperationStatus }) {
-  const m = operationStatusMeta[status];
+  const m = operationStatusMeta[status] ?? operationStatusMeta.pending;
   return <Badge variant={m.variant}>{m.label}</Badge>;
 }
 export function AssignmentStatusBadge({ status }: { status: AssignmentStatus }) {

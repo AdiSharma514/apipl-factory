@@ -1615,7 +1615,9 @@ select m.id, m.plant_id, m.machine_code, m.machine_name, m.department, m.machine
   left join lateral (
     select a2.* from public.machine_assignments a2
      where a2.machine_id = m.id and a2.assignment_status in ('scheduled', 'in_progress')
-     order by (a2.id = m.current_assignment_id) desc nulls last, (a2.assignment_status = 'in_progress') desc, a2.scheduled_start_at
+     order by (a2.id = m.current_assignment_id) desc nulls last, (a2.assignment_status = 'in_progress') desc,
+              (select o2.status in ('ready', 'in_progress', 'partially_completed') from public.job_operations o2 where o2.id = a2.job_operation_id) desc,
+              a2.scheduled_start_at
      limit 1) a on true
   left join public.job_operations op on op.id = a.job_operation_id
   left join public.processes pr on pr.id = op.process_id

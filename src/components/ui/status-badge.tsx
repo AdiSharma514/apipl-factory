@@ -1,18 +1,26 @@
 import { Badge } from "./badge";
 
+/**
+ * Machine status colours (Phase 3 specification):
+ * Running green · Idle grey · Planned blue · Changeover orange · Breakdown red ·
+ * Maintenance purple · Stopped dark grey
+ */
 const machineStatusMeta = {
   running: { label: "Running", variant: "running" },
   idle: { label: "Idle", variant: "idle" },
+  planned: { label: "Planned", variant: "maintenance" },
+  changeover: { label: "Changeover", variant: "changeover" },
   breakdown: { label: "Breakdown", variant: "breakdown" },
-  maintenance: { label: "Maintenance", variant: "maintenance" },
+  maintenance: { label: "Maintenance", variant: "service" },
+  stopped: { label: "Stopped", variant: "stopped" },
 } as const;
 
 export type MachineStatus = keyof typeof machineStatusMeta;
 
-export function MachineStatusBadge({ status }: { status: MachineStatus }) {
-  const meta = machineStatusMeta[status] ?? machineStatusMeta.idle;
+export function MachineStatusBadge({ status, className }: { status: MachineStatus | string; className?: string }) {
+  const meta = machineStatusMeta[status as MachineStatus] ?? machineStatusMeta.idle;
   return (
-    <Badge variant={meta.variant} dot>
+    <Badge variant={meta.variant} dot className={className}>
       {meta.label}
     </Badge>
   );
