@@ -71,11 +71,11 @@ export function JobOperations({
                   <TableRow key={o.id}>
                     <TableCell className="tabular-nums">{o.operation_sequence}</TableCell>
                     <TableCell>
-                      <div className="font-medium">{o.process_name}{!o.is_mandatory && <Badge variant="outline" className="ml-1.5">Optional</Badge>}</div>
+                      <div className="font-medium"><Link href={`/production/operations/${o.id}`} className="hover:underline">{o.process_name}</Link>{!o.is_mandatory && <Badge variant="outline" className="ml-1.5">Optional</Badge>}</div>
                       {o.instructions && <div className="max-w-[16rem] truncate text-xs text-muted-foreground" title={o.instructions}>{o.instructions}</div>}
                     </TableCell>
                     <TableCell className="hidden text-xs md:table-cell">{inputSourceMeta[o.input_source].short}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(o.planned_quantity, 0)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatNumber(o.planned_quantity, 0)}{Number(o.accepted_quantity) > 0 && <div className="text-xs text-running">{formatNumber(o.accepted_quantity, 0)} accepted</div>}</TableCell>
                     <TableCell>
                       {o.machine_code ? (
                         <div>

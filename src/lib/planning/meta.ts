@@ -32,7 +32,8 @@ export const priorityMeta: Record<JobPriority, { label: string; variant: Variant
 export const operationStatusMeta: Record<OperationStatus, { label: string; variant: Variant }> = {
   pending: { label: "Pending", variant: "idle" },
   ready: { label: "Ready", variant: "maintenance" },
-  in_progress: { label: "In Progress", variant: "running" },
+  in_progress: { label: "Running", variant: "running" },
+  partially_completed: { label: "Partially Completed", variant: "pending" },
   completed: { label: "Completed", variant: "purple" },
   skipped: { label: "Skipped", variant: "outline" },
   cancelled: { label: "Cancelled", variant: "breakdown" },

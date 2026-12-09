@@ -1,7 +1,7 @@
 export type OrderStatus = "draft" | "confirmed" | "in_production" | "partially_completed" | "completed" | "cancelled";
 export type JobStatus = "draft" | "ready_for_planning" | "planned" | "partially_started" | "in_production" | "on_hold" | "completed" | "cancelled";
 export type JobPriority = "low" | "normal" | "high" | "urgent";
-export type OperationStatus = "pending" | "ready" | "in_progress" | "completed" | "skipped" | "cancelled";
+export type OperationStatus = "pending" | "ready" | "in_progress" | "partially_completed" | "completed" | "skipped" | "cancelled";
 export type OperationInput = "previous_operation" | "independent" | "stock";
 export type AssignmentStatus = "scheduled" | "in_progress" | "completed" | "reassigned" | "cancelled";
 

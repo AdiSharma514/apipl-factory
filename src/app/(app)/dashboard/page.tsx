@@ -1,39 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Boxes, Cog, Factory, ScrollText, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, CheckCircle2, ClipboardCheck, Clock, Cog, Factory, Layers, PackageCheck, ScrollText, Users, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { MachineStatusBadge, type MachineStatus } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { MachineStatusBadge } from "@/components/ui/status-badge";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { P } from "@/lib/permissions";
-import { cn, formatDateTime, timeAgo } from "@/lib/utils";
+import { loadKpis, loadMachineLive } from "@/lib/production/queries";
+import { downtimeCategoryLabel, machineStatusInfo, machineStatusOrder, minutesLabel, qty } from "@/lib/production/meta";
+import type { DowntimeRow, MachineLive, MachineStatusCode, WipRow } from "@/lib/production/types";
+import { todayIst } from "@/lib/planning/time";
+import { cn, timeAgo } from "@/lib/utils";
 import { DashboardLive } from "./live";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const statusOrder: MachineStatus[] = ["running", "breakdown", "maintenance", "idle"];
-const statusTile: Record<MachineStatus, string> = {
-  running: "border-l-running",
-  breakdown: "border-l-breakdown bg-breakdown-bg/40",
-  maintenance: "border-l-maintenance",
-  idle: "border-l-idle",
-};
-
-interface MachineRow {
-  id: string;
-  machine_code: string;
-  machine_name: string;
-  department: string | null;
-  current_status: MachineStatus;
-  status_changed_at: string;
-  default_operator: { employee_name: string } | null;
-}
+type Kpi = { label: string; value: string | number; icon: typeof Cog; href: string; tone?: string };
 
 export default async function DashboardPage() {
   const ctx = await requirePermission(P.dashboardView);
   const supabase = await createClient();
+  const prod = ctx.can("production.view");
+  const today = todayIst();
 
   const count = async (table: string, perm: string) => {
     if (!ctx.can(perm)) return null;
@@ -41,55 +31,72 @@ export default async function DashboardPage() {
     return count ?? 0;
   };
 
-  const [customers, products, operators, machinesRes, activity] = await Promise.all([
+  const [kpis, machines, todayEntries, openDowntime, delayedRes, wipRes, customers, products, operators, activity] = await Promise.all([
+    prod ? loadKpis(supabase) : Promise.resolve(null),
+    prod ? loadMachineLive(supabase) : Promise.resolve([] as MachineLive[]),
+    prod ? supabase.from("v_production_entries").select("machine_code, shift_code, accepted_quantity, rejected_quantity, gross_quantity").eq("entry_status", "posted").eq("entry_date", today).limit(5000) : Promise.resolve({ data: [] }),
+    prod ? supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at") : Promise.resolve({ data: [] }),
+    prod && ctx.can("planning.view") ? supabase.from("v_production_jobs").select("id, job_number, customer_name, delivery_date, expected_completion_at, status, pending_quantity").eq("is_delayed", true).not("status", "in", "(completed,cancelled,draft)").order("delivery_date").limit(8) : Promise.resolve({ data: [] }),
+    ctx.can("wip.view") ? supabase.from("v_wip_balances").select("process_name, operation_sequence, input_balance, output_balance, age_days").or("input_balance.gt.0,output_balance.gt.0").limit(5000) : Promise.resolve({ data: [] }),
     count("customers", P.customersView),
     count("products", P.productsView),
     count("operators", P.operatorsView),
-    ctx.can(P.machinesView)
-      ? supabase
-          .from("machines")
-          .select("id, machine_code, machine_name, department, current_status, status_changed_at, default_operator:operators!machines_default_operator_fkey(employee_name)")
-          .eq("is_active", true)
-          .order("machine_code")
-      : Promise.resolve({ data: null }),
-    ctx.can(P.auditView)
-      ? supabase.from("audit_logs").select("id, occurred_at, username, action, module, new_values, old_values").order("occurred_at", { ascending: false }).limit(8)
-      : Promise.resolve({ data: null }),
+    ctx.can(P.auditView) ? supabase.from("audit_logs").select("id, occurred_at, username, action, module, new_values, old_values").order("occurred_at", { ascending: false }).limit(8) : Promise.resolve({ data: null }),
   ]);
 
-  const machines = (machinesRes.data ?? []) as unknown as MachineRow[];
-  const byStatus = Object.fromEntries(statusOrder.map((s) => [s, machines.filter((m) => m.current_status === s).length])) as Record<MachineStatus, number>;
   const now = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
-
-  const kpis = [
-    ctx.can(P.machinesView) && { label: "Machines running", value: `${byStatus.running} / ${machines.length}`, icon: Cog, href: "/masters/machines", accent: byStatus.running > 0 ? "text-running" : "text-navy-900" },
+  const tiles: Kpi[] = kpis ? [
+    { label: "Total machines", value: kpis.machines_total, icon: Cog, href: "/production" },
+    { label: "Running", value: kpis.machines_running, icon: Cog, href: "/production", tone: kpis.machines_running ? "text-running" : undefined },
+    { label: "Idle", value: kpis.machines_idle, icon: Clock, href: "/production" },
+    { label: "Breakdown", value: kpis.machines_breakdown, icon: AlertTriangle, href: "/production/downtime", tone: kpis.machines_breakdown ? "text-breakdown" : undefined },
+    { label: "Active jobs", value: kpis.active_jobs, icon: Factory, href: "/planning/jobs" },
+    { label: "Accepted today", value: qty(kpis.accepted_today), icon: CheckCircle2, href: "/production/entries", tone: "text-running" },
+    { label: "Rejected today", value: qty(kpis.rejected_today), icon: XCircle, href: "/production/entries", tone: Number(kpis.rejected_today) ? "text-breakdown" : undefined },
+    { label: "Total WIP", value: qty(kpis.total_wip), icon: Layers, href: "/wip" },
+    { label: "Jobs completed today", value: kpis.jobs_completed_today, icon: PackageCheck, href: "/reports?tab=job" },
+    { label: "Delayed jobs", value: kpis.delayed_jobs, icon: Clock, href: "/planning/jobs", tone: kpis.delayed_jobs ? "text-pending" : undefined },
+  ] : [
     customers !== null && { label: "Active customers", value: customers, icon: Users, href: "/masters/customers" },
     products !== null && { label: "Active products", value: products, icon: Boxes, href: "/masters/products" },
     operators !== null && { label: "Active operators", value: operators, icon: Factory, href: "/masters/operators" },
-  ].filter(Boolean) as { label: string; value: number | string; icon: typeof Cog; href: string; accent?: string }[];
+  ].filter(Boolean) as Kpi[];
+
+  const entries = (todayEntries.data ?? []) as { machine_code: string; shift_code: string | null; accepted_quantity: number; rejected_quantity: number; gross_quantity: number }[];
+  const byMachine = new Map<string, { acc: number; rej: number }>();
+  const byShift = new Map<string, { acc: number; rej: number }>();
+  for (const e of entries) {
+    const m = byMachine.get(e.machine_code) ?? { acc: 0, rej: 0 }; m.acc += Number(e.accepted_quantity); m.rej += Number(e.rejected_quantity); byMachine.set(e.machine_code, m);
+    const k = e.shift_code ?? "—"; const s = byShift.get(k) ?? { acc: 0, rej: 0 }; s.acc += Number(e.accepted_quantity); s.rej += Number(e.rejected_quantity); byShift.set(k, s);
+  }
+  const maxMachine = Math.max(1, ...[...byMachine.values()].map((v) => v.acc + v.rej));
+  const wipByProcess = new Map<string, { seq: number; input: number; output: number; old: number }>();
+  for (const w of (wipRes.data ?? []) as Pick<WipRow, "process_name" | "operation_sequence" | "input_balance" | "output_balance" | "age_days">[]) {
+    const v = wipByProcess.get(w.process_name) ?? { seq: w.operation_sequence, input: 0, output: 0, old: 0 };
+    v.input += Number(w.input_balance); v.output += Number(w.output_balance); v.old = Math.max(v.old, Number(w.age_days ?? 0)); wipByProcess.set(w.process_name, v);
+  }
+  const maxWip = Math.max(1, ...[...wipByProcess.values()].map((v) => v.input + v.output));
+  const running = machines.filter((m) => m.current_status === "running");
+  const downtime = (openDowntime.data ?? []) as DowntimeRow[];
+  const delayed = (delayedRes.data ?? []) as { id: string; job_number: string; customer_name: string; delivery_date: string | null; expected_completion_at: string | null; status: string; pending_quantity: number }[];
+  const counts = Object.fromEntries(machineStatusOrder.map((s) => [s, machines.filter((m) => m.display_status === s).length])) as Record<MachineStatusCode, number>;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader
-        eyebrow={now}
-        title={`Welcome, ${ctx.fullName.split(" ")[0]}`}
-        description={`${ctx.role?.name ?? ""}${ctx.plant ? ` · ${ctx.plant.name}` : ""}`}
-        actions={<DashboardLive tables={["machines", "customers", "products", "operators"]} />}
-      />
+    <div className="mx-auto max-w-[1600px] space-y-6">
+      <PageHeader eyebrow={now} title={`Welcome, ${ctx.fullName.split(" ")[0]}`} description={`${ctx.role?.name ?? ""}${ctx.plant ? ` · ${ctx.plant.name}` : ""}`}
+        actions={<DashboardLive tables={prod ? ["machines", "production_entries", "downtime_entries", "wip_transactions", "production_jobs"] : ["customers", "products", "operators"]} />} />
 
-      {kpis.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {kpis.map((k) => (
+      {tiles.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {tiles.map((k) => (
             <Link key={k.label} href={k.href} className="group">
               <Card className="h-full transition-shadow group-hover:shadow-md">
-                <CardContent className="flex items-start justify-between gap-2 p-4 sm:p-5">
-                  <div>
+                <CardContent className="flex items-start justify-between gap-2 p-4">
+                  <div className="min-w-0">
                     <div className="text-xs font-medium text-muted-foreground">{k.label}</div>
-                    <div className={cn("mt-1 text-2xl font-semibold tabular-nums sm:text-3xl", k.accent ?? "text-navy-900")}>{k.value}</div>
+                    <div className={cn("mt-1 truncate text-2xl font-semibold tabular-nums", k.tone ?? "text-navy-900")}>{k.value}</div>
                   </div>
-                  <span className="rounded-md bg-secondary p-2 text-navy-700">
-                    <k.icon className="size-4" />
-                  </span>
+                  <span className="rounded-md bg-secondary p-2 text-navy-700"><k.icon className="size-4" /></span>
                 </CardContent>
               </Card>
             </Link>
@@ -97,98 +104,166 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        {ctx.can(P.machinesView) && (
-          <Card className="xl:col-span-2">
-            <CardHeader className="flex-row items-start justify-between">
-              <div>
-                <CardTitle>Machine status board</CardTitle>
-                <CardDescription>Current status from the machine master. Live production updates arrive with Phase 2.</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4 flex flex-wrap gap-2">
-                {statusOrder.map((s) => (
-                  <span key={s} className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs">
-                    <MachineStatusBadge status={s} />
-                    <span className="font-semibold tabular-nums">{byStatus[s]}</span>
-                  </span>
+      {prod && (
+        <>
+          {(downtime.length > 0 || (kpis?.pending_approvals ?? 0) > 0) && (
+            <Card className="border-breakdown/40">
+              <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="size-4 text-breakdown" /> Needs attention</CardTitle></CardHeader>
+              <CardContent className="flex flex-wrap gap-3">
+                {downtime.map((d) => (
+                  <Link key={d.id} href={`/production/machines/${d.machine_id}`} className={cn("rounded-md border px-3 py-2 text-sm hover:shadow-sm", d.kind === "breakdown" ? "border-breakdown/40 bg-breakdown-bg/50" : "border-service/40 bg-service-bg/50")}>
+                    <b className="font-mono">{d.machine_code}</b> · {d.kind === "breakdown" ? (d.category ? downtimeCategoryLabel[d.category] : "Breakdown") : "Maintenance"} · {minutesLabel(d.elapsed_minutes)}
+                    <div className="max-w-64 truncate text-xs text-muted-foreground">{d.reason}</div>
+                  </Link>
                 ))}
-              </div>
-              {machines.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">No active machines configured.</p>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {machines.map((m) => (
-                    <div key={m.id} className={cn("rounded-md border border-l-4 bg-card p-3", statusTile[m.current_status])}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs font-medium text-muted-foreground">{m.machine_code}</div>
-                          <div className="truncate text-sm font-medium text-navy-900">{m.machine_name}</div>
-                        </div>
-                        <MachineStatusBadge status={m.current_status} />
-                      </div>
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                        <span className="truncate">{m.default_operator?.employee_name ?? m.department ?? "—"}</span>
-                        <span title={formatDateTime(m.status_changed_at)}>since {timeAgo(m.status_changed_at)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        <div className="space-y-6">
-          {activity.data && (
-            <Card>
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>Recent activity</CardTitle>
-                <Link href="/audit-logs" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                  All logs <ArrowRight className="size-3" />
-                </Link>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  {(activity.data as { id: number; occurred_at: string; username: string | null; action: string; module: string; new_values: Record<string, unknown> | null; old_values: Record<string, unknown> | null }[]).map((a) => {
-                    const v = a.new_values ?? a.old_values ?? {};
-                    const label = String(v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
-                    return (
-                      <li key={a.id} className="flex gap-3 text-sm">
-                        <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0">
-                          <div className="truncate">
-                            <span className="font-medium">{a.username ?? "system"}</span>{" "}
-                            <span className="text-muted-foreground">{a.action === "INSERT" ? "created" : a.action === "UPDATE" ? "updated" : a.action === "PASSWORD_RESET" ? "reset password for" : "deleted"}</span>{" "}
-                            <span>{a.module.replace(/_/g, " ")}</span> <span className="font-mono text-xs">{label}</span>
-                          </div>
-                          <div className="text-xs text-muted-foreground">{timeAgo(a.occurred_at)}</div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                  {activity.data.length === 0 && <li className="text-sm text-muted-foreground">No activity yet.</li>}
-                </ul>
+                {(kpis?.pending_approvals ?? 0) > 0 && (
+                  <Link href="/production/entries?status=pending_approval" className="rounded-md border border-pending/40 bg-pending-bg/50 px-3 py-2 text-sm hover:shadow-sm">
+                    <ClipboardCheck className="mr-1 inline size-4 text-pending" /><b>{kpis!.pending_approvals}</b> production entr{kpis!.pending_approvals === 1 ? "y" : "ies"} waiting for approval
+                  </Link>
+                )}
               </CardContent>
             </Card>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Coming next</CardTitle>
-              <CardDescription>Production planning is live — see Production Planning in the menu.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {["Live machine monitoring", "Production entries", "Work in progress", "Finished goods", "Dispatch & loading", "Reports"].map((m) => (
-                <Badge key={m} variant="outline">
-                  {m}
-                </Badge>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+          <div className="grid gap-6 xl:grid-cols-3">
+            {/* A. Machine status */}
+            <Card className="xl:col-span-2">
+              <CardHeader className="flex-row items-start justify-between">
+                <div><CardTitle>A · Machine status</CardTitle><CardDescription>Live from the shop floor</CardDescription></div>
+                <Link href="/production" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Board <ArrowRight className="size-3" /></Link>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {machineStatusOrder.filter((s) => counts[s] > 0).map((s) => (
+                    <span key={s} className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs"><MachineStatusBadge status={s} /><b className="tabular-nums">{counts[s]}</b></span>
+                  ))}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {machines.map((m) => (
+                    <Link key={m.id} href={`/production/machines/${m.id}`} className={cn("rounded-md border border-l-4 bg-card p-3 hover:shadow-sm", machineStatusInfo[m.display_status].tile)}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0"><div className="font-mono text-xs font-semibold text-muted-foreground">{m.machine_code}</div><div className="truncate text-sm font-medium text-navy-900">{m.machine_name}</div></div>
+                        <MachineStatusBadge status={m.display_status} />
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span className="truncate">{m.job_number ? `${m.job_number} · ${m.process_name}` : m.status_reason ?? "No job"}</span>
+                        <span className="shrink-0">{timeAgo(m.status_changed_at)}</span>
+                      </div>
+                      {m.job_number && m.progress_pct !== null && (
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full", machineStatusInfo[m.display_status].bar)} style={{ width: `${Math.min(100, Number(m.progress_pct))}%` }} /></div>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* B. Running jobs */}
+            <Card>
+              <CardHeader><CardTitle>B · Running jobs</CardTitle><CardDescription>{running.length} machine{running.length === 1 ? "" : "s"} producing</CardDescription></CardHeader>
+              <CardContent className="space-y-3">
+                {running.length === 0 && <p className="text-sm text-muted-foreground">No machine is running.</p>}
+                {running.map((m) => (
+                  <Link key={m.id} href={m.operation_id ? `/production/operations/${m.operation_id}` : `/production/machines/${m.id}`} className="block rounded-md border p-3 hover:shadow-sm">
+                    <div className="flex justify-between text-sm"><b className="font-mono">{m.job_number}</b><span className="font-mono text-xs text-muted-foreground">{m.machine_code}</span></div>
+                    <div className="truncate text-xs text-muted-foreground">{m.process_name} · {m.customer_name}</div>
+                    <div className="mt-1.5 flex items-center gap-2 text-xs">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-running" style={{ width: `${Math.min(100, Number(m.progress_pct ?? 0))}%` }} /></div>
+                      <span className="tabular-nums">{qty(m.accepted_quantity)} / {qty(m.planned_quantity)}</span>
+                    </div>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            {/* C. Today's production */}
+            <Card>
+              <CardHeader><CardTitle>C · Today&apos;s production</CardTitle><CardDescription>Accepted (green) and rejected (red) by machine</CardDescription></CardHeader>
+              <CardContent className="space-y-2">
+                {byMachine.size === 0 && <p className="text-sm text-muted-foreground">Nothing recorded today yet.</p>}
+                {[...byMachine.entries()].sort((a, b) => b[1].acc - a[1].acc).map(([m, v]) => (
+                  <div key={m}>
+                    <div className="flex justify-between text-xs"><span className="font-mono">{m}</span><span className="tabular-nums"><b>{qty(v.acc)}</b>{v.rej ? <span className="text-breakdown"> · {qty(v.rej)} rej</span> : null}</span></div>
+                    <div className="mt-0.5 flex h-2 overflow-hidden rounded-full bg-muted">
+                      <div className="bg-running" style={{ width: `${(v.acc / maxMachine) * 100}%` }} /><div className="bg-breakdown" style={{ width: `${(v.rej / maxMachine) * 100}%` }} />
+                    </div>
+                  </div>
+                ))}
+                {byShift.size > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {[...byShift.entries()].map(([s, v]) => <Badge key={s} variant="outline">Shift {s}: {qty(v.acc)}</Badge>)}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* D. WIP by process */}
+            <Card>
+              <CardHeader className="flex-row items-start justify-between">
+                <div><CardTitle>D · WIP by process</CardTitle><CardDescription>Waiting (amber) and ready to move (blue)</CardDescription></div>
+                <Link href="/wip" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">WIP <ArrowRight className="size-3" /></Link>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {wipByProcess.size === 0 && <p className="text-sm text-muted-foreground">No WIP on the floor.</p>}
+                {[...wipByProcess.entries()].sort((a, b) => a[1].seq - b[1].seq).map(([p, v]) => (
+                  <div key={p}>
+                    <div className="flex justify-between text-xs"><span>{p}</span><span className="tabular-nums"><b>{qty(v.input + v.output)}</b>{v.old >= 3 ? <span className="text-pending"> · oldest {v.old.toFixed(0)} d</span> : null}</span></div>
+                    <div className="mt-0.5 flex h-2 overflow-hidden rounded-full bg-muted">
+                      <div className="bg-pending" style={{ width: `${(v.input / maxWip) * 100}%` }} /><div className="bg-maintenance" style={{ width: `${(v.output / maxWip) * 100}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* E. Delayed jobs */}
+            <Card>
+              <CardHeader><CardTitle>E · Delayed jobs</CardTitle><CardDescription>Past expected completion or delivery</CardDescription></CardHeader>
+              <CardContent className="space-y-2">
+                {delayed.length === 0 && <p className="text-sm text-muted-foreground">No delayed jobs.</p>}
+                {delayed.map((j) => (
+                  <Link key={j.id} href={`/planning/jobs/${j.id}`} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm hover:shadow-sm">
+                    <span className="min-w-0"><b className="font-mono">{j.job_number}</b><span className="block truncate text-xs text-muted-foreground">{j.customer_name}</span></span>
+                    <span className="shrink-0 text-right text-xs"><span className="block text-pending">due {j.delivery_date ?? "—"}</span>{qty(j.pending_quantity)} pending</span>
+                  </Link>
+                ))}
+                {(kpis?.downtime_minutes_today ?? 0) > 0 && <p className="pt-2 text-xs text-muted-foreground">Downtime today: <b>{minutesLabel(kpis!.downtime_minutes_today)}</b></p>}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
+
+      {activity.data && (
+        <Card>
+          <CardHeader className="flex-row items-center justify-between">
+            <CardTitle>Recent activity</CardTitle>
+            <Link href="/audit-logs" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">All logs <ArrowRight className="size-3" /></Link>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {(activity.data as { id: number; occurred_at: string; username: string | null; action: string; module: string; new_values: Record<string, unknown> | null; old_values: Record<string, unknown> | null }[]).map((a) => {
+                const v = a.new_values ?? a.old_values ?? {};
+                const label = String(v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.job_number ?? v.order_number ?? v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
+                return (
+                  <li key={a.id} className="flex gap-3 text-sm">
+                    <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <div className="truncate"><span className="font-medium">{a.username ?? "system"}</span>{" "}
+                        <span className="text-muted-foreground">{a.action === "INSERT" ? "created" : a.action === "UPDATE" ? "updated" : a.action === "PASSWORD_RESET" ? "reset password for" : "deleted"}</span>{" "}
+                        <span>{a.module.replace(/_/g, " ")}</span> <span className="font-mono text-xs">{label}</span></div>
+                      <div className="text-xs text-muted-foreground">{timeAgo(a.occurred_at)}</div>
+                    </div>
+                  </li>
+                );
+              })}
+              {activity.data.length === 0 && <li className="text-sm text-muted-foreground">No activity yet.</li>}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

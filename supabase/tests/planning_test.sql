@@ -318,6 +318,7 @@ select pt.check('job operation view flags it too', pt.val(:MGR::uuid, format(
 -- ---------------------------------------------------------------------------
 -- 6. Completed operations are protected (simulating Phase 3 completion)
 -- ---------------------------------------------------------------------------
+select app_private.begin_command();  -- Phase 3 quantities may only change inside production commands
 update public.job_operations set status = 'completed', accepted_quantity = 3000, actual_start_at = now(), actual_end_at = now()
  where production_job_id = (select id from j1) and operation_sequence = 1;
 do $$ begin
