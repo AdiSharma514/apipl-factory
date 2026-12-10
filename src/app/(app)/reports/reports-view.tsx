@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FilterSelect } from "@/components/data-table/toolbar";
-import { reportTabs, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "@/lib/production/report-meta";
+import { reportTabs, textFilterKeys, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "@/lib/production/report-meta";
 import { cn } from "@/lib/utils";
 
 function fmt(v: string | number | null | undefined, c: ReportColumn) {
@@ -24,21 +24,28 @@ export function ReportsView({ report, tab, filters, machines, shifts, customers 
   const router = useRouter();
   const pathname = usePathname();
   const qs = (patch: Partial<Record<string, string>>) => {
-    const p = new URLSearchParams({ tab, from: filters.from, to: filters.to, ...(filters.machine ? { machine: filters.machine } : {}), ...(filters.shift ? { shift: filters.shift } : {}), ...(filters.customer ? { customer: filters.customer } : {}) });
+    const p = new URLSearchParams({ tab, from: filters.from, to: filters.to, ...(filters.machine ? { machine: filters.machine } : {}), ...(filters.shift ? { shift: filters.shift } : {}), ...(filters.customer ? { customer: filters.customer } : {}),
+      ...Object.fromEntries(textFilterKeys.filter((k) => filters[k]).map((k) => [k, filters[k]!])) });
     for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
     return p.toString();
   };
   const go = (patch: Partial<Record<string, string>>) => router.push(`${pathname}?${qs(patch)}`);
   const meta = reportTabs.find((t) => t.id === tab)!;
-  const usesPeriod = tab !== "wip";
+  const isFg = meta.group === "fg";
+  const currentOnly = ["wip", "fg_stock", "fg_customer", "fg_product", "fg_job", "order_dispatch", "pending_dispatch", "partial_dispatch", "fg_ageing"].includes(tab);
+  const usesPeriod = !currentOnly;
   const usesMachine = tab === "daily" || tab === "shift" || tab === "machine";
   const usesShift = tab === "daily" || tab === "shift";
   const usesCustomer = tab !== "machine";
 
   return (
     <div className="space-y-4">
+      <div className="no-print flex gap-2 text-sm">
+        <Link href={`${pathname}?${qs({ tab: "daily" })}`} className={cn("rounded-md px-3 py-1.5 font-medium", !isFg ? "bg-navy-900 text-white" : "bg-muted hover:bg-accent")}>Production</Link>
+        <Link href={`${pathname}?${qs({ tab: "fg_stock" })}`} className={cn("rounded-md px-3 py-1.5 font-medium", isFg ? "bg-navy-900 text-white" : "bg-muted hover:bg-accent")}>Finished goods & dispatch</Link>
+      </div>
       <div className="no-print flex gap-1 overflow-x-auto border-b">
-        {reportTabs.map((t) => (
+        {reportTabs.filter((t) => (t.group === "fg") === isFg).map((t) => (
           <Link key={t.id} href={`${pathname}?${qs({ tab: t.id })}`}
             className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium", t.id === tab ? "border-primary text-navy-900" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label}
@@ -57,6 +64,11 @@ export function ReportsView({ report, tab, filters, machines, shifts, customers 
           {usesMachine && <FilterSelect label="Machine" value={filters.machine ?? ""} onChange={(v) => go({ machine: v })} options={machines} />}
           {usesShift && <FilterSelect label="Shift" value={filters.shift ?? ""} onChange={(v) => go({ shift: v })} options={shifts} />}
           {usesCustomer && <FilterSelect label="Customer" value={filters.customer ?? ""} onChange={(v) => go({ customer: v })} options={customers} />}
+          {isFg && textFilterKeys.map((k) => (
+            <Input key={`${k}-${filters[k] ?? ""}`} defaultValue={filters[k] ?? ""} placeholder={k[0].toUpperCase() + k.slice(1)} className="w-32" aria-label={`Filter by ${k}`}
+              onKeyDown={(e) => { if (e.key === "Enter") go({ [k]: (e.target as HTMLInputElement).value.trim() }); }}
+              onBlur={(e) => { if (e.target.value.trim() !== (filters[k] ?? "")) go({ [k]: e.target.value.trim() }); }} />
+          ))}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild><a href={`/reports/export?${qs({})}`}><FileSpreadsheet /> Excel</a></Button>

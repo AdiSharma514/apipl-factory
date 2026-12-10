@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, istDayStart, todayIst } from "@/lib/planning/time";
 import type { ProductionEntryRow, UtilisationRow, WipRow } from "./types";
 
-import { reportTabs, type ColType, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "./report-meta";
+import { buildFgReport } from "@/lib/fg/reports";
+import { reportTabs, textFilterKeys, type ColType, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "./report-meta";
 export { reportTabs };
 export type { ColType, ReportColumn, ReportData, ReportFilters, ReportTab };
 
@@ -47,6 +48,7 @@ function qtyTotals(rows: Record<string, string | number | null>[], label: Record
 }
 
 export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: ReportFilters): Promise<ReportData> {
+  if (reportTabs.find((t) => t.id === tab)?.group === "fg") return buildFgReport(supabase, tab, f);
   const period = `${f.from} to ${f.to}`;
   if (tab === "daily") {
     const rows = groupSum(await loadEntries(supabase, f), (e) => `${e.entry_date}|${e.machine_code}`, (e) => ({ date: e.entry_date, machine: `${e.machine_code} — ${e.machine_name}` }))
@@ -163,6 +165,7 @@ export function parseFilters(sp: Record<string, string | undefined>): { tab: Rep
     f: {
       from: from > to ? to : from, to, machine: uuid(sp.machine), shift: uuid(sp.shift),
       customer: sp.customer && /^[A-Z0-9_/-]{1,20}$/.test(sp.customer) ? sp.customer : undefined,
+      ...Object.fromEntries(textFilterKeys.map((k) => [k, sp[k]?.trim().slice(0, 60) || undefined])),
     },
   };
 }

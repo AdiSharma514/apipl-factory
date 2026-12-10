@@ -94,7 +94,7 @@ export function AppShell({
             <span className="font-bold tracking-wide text-navy-900">APIPL</span>
           </div>
           <div className="flex-1" />
-          {permissions.some((p) => p.startsWith("production.") || p.startsWith("wip.")) && <NotificationBell />}
+          {permissions.some((p) => /^(production|wip|fg|dispatch)\./.test(p)) && <NotificationBell />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-3 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40">

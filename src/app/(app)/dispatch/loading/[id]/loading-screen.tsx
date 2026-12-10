@@ -158,7 +158,7 @@ function PlanCard({ p, sessionId, canLoad, batches }: { p: PlanItemRow; sessionI
         {canLoad && (
           <div className="space-y-2">
             <div className="flex gap-2">
-              <Input type="number" inputMode="numeric" min={0} placeholder="Qty in this batch" value={value} onChange={(e) => setValue(e.target.value)} className="h-14 flex-1 text-2xl font-semibold tabular-nums" />
+              <Input type="number" inputMode="numeric" min={0} placeholder="Quantity" value={value} onChange={(e) => setValue(e.target.value)} className="h-14 flex-1 text-2xl font-semibold tabular-nums" />
               <Button size="lg" className="h-14 px-6 text-base" disabled={pending || !(Number(value) > 0)} onClick={() => load(Number(value))}>{pending ? <Loader2 className="animate-spin" /> : <Plus />} Load</Button>
             </div>
             <div className="flex flex-wrap gap-2">
