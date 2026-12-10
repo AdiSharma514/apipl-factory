@@ -1,5 +1,9 @@
 import {
   LayoutDashboard,
+  Gauge,
+  Calculator,
+  Boxes,
+  BellRing,
   CalendarRange,
   Activity,
   Layers,
@@ -33,6 +37,7 @@ export interface NavItem {
 }
 
 export const navigation: NavItem[] = [
+  { title: "Control Tower", href: "/control-tower", icon: Gauge, permission: "analytics.control_tower|analytics.production|analytics.orders|analytics.dispatch" },
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: P.dashboardView },
   {
     title: "Production Planning",
@@ -81,7 +86,39 @@ export const navigation: NavItem[] = [
       { title: "Returns", href: "/dispatch/returns", permission: "fg.view" },
     ],
   },
-  { title: "Reports & Analytics", href: "/reports", icon: BarChart3, permission: "reports.view" },
+  {
+    title: "Raw Materials",
+    icon: Boxes,
+    children: [
+      { title: "Material Stock", href: "/materials", permission: "materials.view|materials.manage|analytics.materials", exact: true },
+    ],
+  },
+  {
+    title: "Management Analytics",
+    icon: BarChart3,
+    children: [
+      { title: "Production", href: "/analytics/production", permission: "analytics.production|analytics.control_tower|analytics.orders" },
+      { title: "Machine Efficiency (OEE)", href: "/analytics/machines", permission: "analytics.production|analytics.control_tower" },
+      { title: "Downtime", href: "/analytics/downtime", permission: "analytics.production|analytics.control_tower" },
+      { title: "Quality & Rejection", href: "/analytics/quality", permission: "analytics.production|analytics.control_tower" },
+      { title: "Bottlenecks", href: "/analytics/bottlenecks", permission: "analytics.production|analytics.control_tower" },
+      { title: "Material Consumption", href: "/analytics/materials", permission: "analytics.materials|materials.view|analytics.control_tower" },
+      { title: "Customers & Orders", href: "/analytics/customers", permission: "analytics.orders|analytics.dispatch|analytics.control_tower" },
+      { title: "Dispatch & Logistics", href: "/analytics/dispatch", permission: "analytics.dispatch|analytics.control_tower" },
+      { title: "Targets & Breaks", href: "/analytics/settings", permission: "analytics.configure" },
+      { title: "Reports", href: "/reports", permission: "reports.view" },
+    ],
+  },
+  { title: "Alerts", href: "/alerts", icon: BellRing, permission: "alerts.view" },
+  {
+    title: "Costing",
+    icon: Calculator,
+    children: [
+      { title: "Job Costing", href: "/costing", permission: "costing.view", exact: true },
+      { title: "Expenses", href: "/costing/expenses", permission: "costing.view" },
+      { title: "Heads, Rates & Formulas", href: "/costing/setup", permission: "costing.view" },
+    ],
+  },
   {
     title: "Masters",
     icon: Database,

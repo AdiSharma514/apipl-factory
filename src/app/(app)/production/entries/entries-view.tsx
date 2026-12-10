@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, Loader2, MoreHorizontal, Pencil, Undo2, X } from "lucide-react";
+import { Check, ListChecks, Loader2, MoreHorizontal, Pencil, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,9 @@ import { DataTable } from "@/components/data-table/data-table";
 import { FilterSelect, SearchInput } from "@/components/data-table/toolbar";
 import { LiveIndicator } from "@/components/data-table/live-indicator";
 import { ReasonDialog } from "@/components/planning/reason-dialog";
+import { FormDialog } from "@/components/fg/form-dialog";
+import { rejectionReasonLabels } from "@/lib/analytics/meta";
+import { recordRejectionReasons } from "../../analytics/actions";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { adjustProductionEntry, approveProductionEntry, reverseProductionEntry } from "../actions";
 import { entryStatusMeta, entryTypeMeta, qty } from "@/lib/production/meta";
@@ -24,9 +27,10 @@ import type { ProductionEntryRow } from "@/lib/production/types";
 import { fmtIst } from "@/lib/planning/time";
 
 export function EntriesView({
-  rows, pending, from, to, initialStatus, userId, perms,
+  rows, pending, from, to, initialStatus, userId, perms, reasons = {},
 }: {
   rows: ProductionEntryRow[]; pending: ProductionEntryRow[]; from: string; to: string; initialStatus: string; userId: string;
+  reasons?: Record<string, { reason: string; quantity: number }[]>;
   perms: { entry: boolean; approve: boolean };
 }) {
   const router = useRouter();
@@ -40,6 +44,9 @@ export function EntriesView({
   const [adjust, setAdjust] = useState<ProductionEntryRow | null>(null);
   const [reverse, setReverse] = useState<ProductionEntryRow | null>(null);
   const [reject, setReject] = useState<ProductionEntryRow | null>(null);
+  const [classify, setClassify] = useState<ProductionEntryRow | null>(null);
+  const canClassify = (r: ProductionEntryRow) => perms.entry && r.entry_type === "production" && r.entry_status === "posted" && Number(r.rejected_quantity) > 0
+    && (!reasons[r.id] || perms.approve);
   const [busy, startBusy] = useTransition();
 
   const opts = (f: (r: ProductionEntryRow) => string | null) => [...new Set(rows.map(f).filter(Boolean))].sort().map((v) => ({ value: v!, label: v! }));
@@ -128,14 +135,16 @@ export function EntriesView({
               {r.is_reversed && <Badge variant="outline">Reversed</Badge>}
               {r.adjustment_count > 0 && <Badge variant="outline">Adjusted ×{r.adjustment_count}</Badge>}
               {r.overproduction && <Badge variant="pending">Over plan</Badge>}
+              {reasons[r.id] && <Badge variant="outline" title={reasons[r.id].map((x) => `${rejectionReasonLabels[x.reason] ?? x.reason}: ${x.quantity}`).join(", ")}>Rejection reasons ✓</Badge>}
             </div>), hideOnMobile: true },
           { id: "by", header: "Recorded", cell: (r) => <span className="text-xs text-muted-foreground">{r.created_by_name}<br />{fmtIst(r.created_at)}</span>, sortValue: (r) => r.created_at, hideOnMobile: true },
         ]}
-        rowActions={(r) => (perms.approve && r.entry_type === "production" && r.entry_status === "posted" && !r.is_reversed) || canReverse(r) ? (
+        rowActions={(r) => (perms.approve && r.entry_type === "production" && r.entry_status === "posted" && !r.is_reversed) || canReverse(r) || canClassify(r) ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Entry actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {perms.approve && <DropdownMenuItem onSelect={() => setAdjust(r)}><Pencil /> Correct (adjustment)</DropdownMenuItem>}
+              {canClassify(r) && <DropdownMenuItem onSelect={() => setClassify(r)}><ListChecks /> Rejection reasons</DropdownMenuItem>}
+              {perms.approve && r.entry_type === "production" && r.entry_status === "posted" && !r.is_reversed && <DropdownMenuItem onSelect={() => setAdjust(r)}><Pencil /> Correct (adjustment)</DropdownMenuItem>}
               {canReverse(r) && <DropdownMenuItem onSelect={() => setReverse(r)}><Undo2 /> Reverse entry</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -143,6 +152,17 @@ export function EntriesView({
       />
 
       <AdjustDialog entry={adjust} onClose={() => setAdjust(null)} />
+      <FormDialog open={!!classify} onOpenChange={(o) => !o && setClassify(null)} title={`Rejection reasons — ${classify?.entry_number ?? ""}`} successMessage="Reasons saved"
+        description={classify ? `${qty(classify.rejected_quantity)} rejected on ${classify.job_number} (${classify.process_name}). Split it by reason; any remainder stays “not classified”.` : undefined}
+        fields={Object.entries(rejectionReasonLabels).filter(([k]) => k !== "unclassified").map(([k, label]) => ({ name: k, label, type: "number" as const, min: 0,
+          defaultValue: String(classify ? reasons[classify.id]?.find((x) => x.reason === k)?.quantity ?? "" : "") }))}
+        onSubmit={async (v) => {
+          const list = Object.entries(v).filter(([, q]) => Number(q) > 0).map(([reason, q]) => ({ reason, quantity: Number(q) }));
+          if (!list.length) return { ok: false, error: "Enter at least one quantity." };
+          const r = await recordRejectionReasons(classify!.id, list);
+          if (r.ok) router.refresh();
+          return r;
+        }} />
       <ReasonDialog open={!!reverse} onOpenChange={(o) => !o && setReverse(null)} title={`Reverse ${reverse?.entry_number ?? ""}?`}
         description={reverse ? `Cancels gross ${qty(reverse.gross_quantity)} / accepted ${qty(reverse.accepted_quantity)} on ${reverse.job_number} (${reverse.process_name}). The original entry stays in the history.` : ""}
         reason="required" confirmLabel="Reverse" destructive successMessage="Entry reversed"

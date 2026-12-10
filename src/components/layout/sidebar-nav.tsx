@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export function SidebarNav({ permissions, onNavigate }: { permissions: string[]; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const can = (p?: string) => !p || permissions.includes(p);
+  const can = (p?: string) => !p || p.split("|").some((x) => permissions.includes(x));
   const isActive = (c: { href: string; exact?: boolean }) => (c.exact ? pathname === c.href : pathname === c.href || pathname.startsWith(`${c.href}/`));
   const [open, setOpen] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(navigation.filter((n) => n.children).map((n) => [n.title, n.children!.some((c) => isActive(c))])),

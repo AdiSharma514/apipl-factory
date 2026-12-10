@@ -14,10 +14,11 @@ export default async function LoadingSessionPage({ params }: { params: Promise<{
   const supabase = await createClient();
   const { data: s } = await supabase.from("v_loading_sessions").select("*").eq("id", id).maybeSingle();
   if (!s) notFound();
-  const [plansRes, batchesRes, settingRes] = await Promise.all([
+  const [plansRes, batchesRes, settingRes, weightRes] = await Promise.all([
     supabase.from("v_loading_plan_items").select("*").eq("loading_session_id", id).order("dispatch_number").order("line_no"),
     supabase.from("v_loading_items").select("*").eq("loading_session_id", id).order("created_at", { ascending: false }),
     supabase.from("application_settings").select("value").eq("key", "dispatch.required_documents").is("plant_id", null).maybeSingle(),
+    supabase.from("loading_sessions").select("loaded_weight_kg, weighbridge_ref, weight_recorded_at").eq("id", id).maybeSingle(),
   ]);
   const plans = (plansRes.data ?? []) as PlanItemRow[];
   const orderIds = [...new Set(plans.map((p) => p.dispatch_order_id))];
@@ -25,6 +26,7 @@ export default async function LoadingSessionPage({ params }: { params: Promise<{
   return (
     <LoadingScreen s={s as LoadingSessionRow} plans={plans} batches={(batchesRes.data ?? []) as LoadingItemRow[]} docs={(docsRes.data ?? []) as DispatchDocRow[]}
       required={(Array.isArray(settingRes.data?.value) ? settingRes.data?.value : ["delivery_challan"]) as DocType[]}
-      perms={{ entry: ctx.can("dispatch.entry"), approve: ctx.can("dispatch.approve") }} isSupervisor={s.supervisor_id === ctx.userId} />
+      perms={{ entry: ctx.can("dispatch.entry"), approve: ctx.can("dispatch.approve") }} isSupervisor={s.supervisor_id === ctx.userId}
+      weight={{ kg: (weightRes.data?.loaded_weight_kg as number | null) ?? null, ref: (weightRes.data?.weighbridge_ref as string | null) ?? null }} />
   );
 }

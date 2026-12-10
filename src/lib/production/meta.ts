@@ -34,6 +34,7 @@ export const downtimeCategoryLabel: Record<DowntimeCategory, string> = {
   raw_material: "Raw Material Issue",
   operator: "Operator Issue",
   quality: "Quality Issue",
+  changeover: "Changeover",
   other: "Other",
 };
 

@@ -1,16 +1,50 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
-import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { buildReport, parseFilters } from "@/lib/production/reports";
 import { loadShifts } from "@/lib/production/queries";
+import { analyticsQs, parseAnalytics, type FilterKey } from "@/lib/analytics/filters";
+import { loadFilterOptions } from "@/lib/analytics/queries";
+import { buildMgmtReport, mgmtReports } from "@/lib/analytics/reports";
+import { materialCategoryLabels } from "@/lib/analytics/meta";
+import { requireAny } from "@/lib/analytics/page";
 import { ReportsView } from "./reports-view";
+import { MgmtReportsView } from "./mgmt-reports-view";
 
 export const metadata: Metadata = { title: "Reports" };
+const filterLabels: Record<FilterKey, string> = { machine: "Machine", process: "Process", shift: "Shift", customer: "Customer", product: "Product", job: "Job",
+  vehicle: "Vehicle", transporter: "Transporter", category: "Category", material: "Material" };
+
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requirePermission("reports.view");
-  const { tab, f } = parseFilters(await searchParams);
+  const ctx = await requireAny(["reports.view", ...new Set(mgmtReports.flatMap((r) => r.any))]);
+  const sp = await searchParams;
   const supabase = await createClient();
+  const allowed = mgmtReports.filter((r) => r.any.some((p) => ctx.can(p)));
+  const legacy = ctx.can("reports.view");
+
+  if (sp.report || !legacy) {
+    const meta = allowed.find((r) => r.id === sp.report) ?? allowed[0];
+    const f = parseAnalytics(sp, "this_month");
+    const [report, opts] = await Promise.all([
+      buildMgmtReport(supabase, meta.id, f),
+      loadFilterOptions(supabase, ["machines", "processes", "shifts", "customers", "products", "jobs", "vehicles", "transporters"]),
+    ]);
+    const optionsFor: Record<FilterKey, { value: string; label: string }[]> = {
+      machine: opts.machines, process: opts.processes, shift: opts.shifts, customer: opts.customers, product: opts.products, job: opts.jobs,
+      vehicle: opts.vehicles, transporter: opts.transporters, category: Object.entries(materialCategoryLabels).map(([value, label]) => ({ value, label })), material: [],
+    };
+    return (
+      <div className="mx-auto max-w-[1700px]">
+        <PageHeader eyebrow="Reports & analytics" title="Management reports" description="Sort any column, open a row for detail, export to Excel or PDF. Times and dates are IST." />
+        <MgmtReportsView reports={allowed.map((r) => ({ id: r.id, label: r.label }))} active={meta.id} title={report.title} description={meta.description}
+          columns={report.columns} rows={report.rows} totals={report.totals} note={report.note} current={meta.current} legacy={legacy}
+          filters={meta.filters.map((k) => ({ key: k, label: filterLabels[k], options: optionsFor[k] }))} from={f.from} to={f.to} preset={f.preset}
+          qs={`report=${meta.id}&${analyticsQs({ ...f, tab: undefined })}`} generatedAt={new Date().toISOString()} />
+      </div>
+    );
+  }
+
+  const { tab, f } = parseFilters(sp);
   const [report, machinesRes, shifts, customersRes] = await Promise.all([
     buildReport(supabase, tab, f),
     supabase.from("v_machine_live").select("id, machine_code, machine_name").order("machine_code"),
@@ -22,7 +56,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-[1700px]">
       <PageHeader eyebrow="Reports & analytics" title="Production reports" description="Filter, review and export. Times and dates are IST." />
-      <ReportsView report={report} tab={tab} filters={f}
+      <ReportsView report={report} tab={tab} filters={f} showManagement={allowed.length > 0}
         machines={((machinesRes.data ?? []) as { id: string; machine_code: string }[]).map((m) => ({ value: m.id, label: m.machine_code }))}
         shifts={shifts.map((s) => ({ value: s.id, label: `${s.shift_code} — ${s.shift_name}` }))} customers={customers} />
     </div>

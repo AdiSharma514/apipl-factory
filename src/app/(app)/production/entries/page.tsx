@@ -19,10 +19,13 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
   const to = ymd(sp.to) ?? todayIst();
   const from = ymd(sp.from) ?? addDays(to, -6);
   const supabase = await createClient();
-  const [rangeRes, pendingRes] = await Promise.all([
+  const [rangeRes, pendingRes, reasonsRes] = await Promise.all([
     supabase.from("v_production_entries").select("*").gte("entry_date", from).lte("entry_date", to).order("created_at", { ascending: false }).limit(2000),
     supabase.from("v_production_entries").select("*").eq("entry_status", "pending_approval").order("created_at"),
+    supabase.from("v_production_entry_rejections").select("production_entry_id, reason, quantity").gte("entry_date", from).lte("entry_date", to).limit(5000),
   ]);
+  const reasons: Record<string, { reason: string; quantity: number }[]> = {};
+  for (const r of (reasonsRes.data ?? []) as { production_entry_id: string; reason: string; quantity: number }[]) (reasons[r.production_entry_id] ??= []).push({ reason: r.reason, quantity: Number(r.quantity) });
   return (
     <div className="mx-auto max-w-[1600px]">
       <PageHeader
@@ -35,7 +38,7 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
         rows={(rangeRes.data ?? []) as ProductionEntryRow[]}
         pending={(pendingRes.data ?? []) as ProductionEntryRow[]}
         from={from} to={to} initialStatus={sp.status ?? ""}
-        userId={ctx.userId}
+        userId={ctx.userId} reasons={reasons}
         perms={{ entry: ctx.can("production.entry"), approve: ctx.can("production.approve") }}
       />
     </div>

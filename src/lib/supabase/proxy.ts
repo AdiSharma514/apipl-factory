@@ -39,7 +39,7 @@ export async function updateSession(request: NextRequest) {
 
   if (signedIn && path === "/login") {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
+    redirectUrl.pathname = "/start";
     redirectUrl.search = "";
     return NextResponse.redirect(redirectUrl);
   }

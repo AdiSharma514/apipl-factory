@@ -92,7 +92,12 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">
       <PageHeader eyebrow={now} title={`Welcome, ${ctx.fullName.split(" ")[0]}`} description={`${ctx.role?.name ?? ""}${ctx.plant ? ` · ${ctx.plant.name}` : ""}`}
-        actions={<DashboardLive tables={prod ? ["machines", "production_entries", "downtime_entries", "wip_transactions", "production_jobs"] : ["customers", "products", "operators"]} />} />
+        actions={<>
+          {["analytics.control_tower", "analytics.production", "analytics.orders", "analytics.dispatch"].some((p) => ctx.can(p)) && (
+            <Link href="/control-tower" className="inline-flex h-9 items-center gap-1 rounded-md border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent">Control Tower <ArrowRight className="size-4" /></Link>
+          )}
+          <DashboardLive tables={prod ? ["machines", "production_entries", "downtime_entries", "wip_transactions", "production_jobs"] : ["customers", "products", "operators"]} />
+        </>} />
 
       {tiles.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
