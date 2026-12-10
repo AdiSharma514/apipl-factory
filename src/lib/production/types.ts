@@ -1,7 +1,7 @@
 import type { JobPriority, JobStatus } from "@/lib/planning/types";
 
 export type MachineStatusCode = "idle" | "planned" | "running" | "changeover" | "breakdown" | "maintenance" | "stopped";
-export type DowntimeCategory = "mechanical" | "electrical" | "pneumatic" | "hydraulic" | "raw_material" | "operator" | "quality" | "other";
+export type DowntimeCategory = "mechanical" | "electrical" | "pneumatic" | "hydraulic" | "raw_material" | "operator" | "quality" | "changeover" | "other";
 export type DowntimeKind = "breakdown" | "maintenance" | "other";
 export type EntryType = "production" | "adjustment" | "reversal";
 export type EntryStatus = "posted" | "pending_approval" | "rejected";

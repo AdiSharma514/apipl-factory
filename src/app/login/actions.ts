@@ -15,7 +15,7 @@ const schema = z.object({
 });
 
 function safeNext(next: string | undefined) {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return "/dashboard";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return "/start";
   return next;
 }
 

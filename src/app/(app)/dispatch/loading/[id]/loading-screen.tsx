@@ -17,17 +17,18 @@ import { docTypeLabel, loadingStatusMeta } from "@/lib/fg/meta";
 import type { DispatchDocRow, DocType, LoadingItemRow, LoadingSessionRow, PlanItemRow } from "@/lib/fg/types";
 import { dims, qty } from "@/lib/production/meta";
 import { newRequestId, safeCall } from "@/lib/production/request";
+import { recordLoadedWeight } from "../../../analytics/actions";
 import { fmtIst } from "@/lib/planning/time";
 import { cn } from "@/lib/utils";
 
-export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupervisor }: {
+export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupervisor, weight }: {
   s: LoadingSessionRow; plans: PlanItemRow[]; batches: LoadingItemRow[]; docs: DispatchDocRow[]; required: DocType[];
-  perms: { entry: boolean; approve: boolean }; isSupervisor: boolean;
+  perms: { entry: boolean; approve: boolean }; isSupervisor: boolean; weight?: { kg: number | null; ref: string | null };
 }) {
   const router = useRouter();
   const live = useRealtimeRefresh(["loading_sessions", "loading_items", "fg_transactions"]);
   const [busy, start] = useTransition();
-  const [dlg, setDlg] = useState<null | "complete" | "confirm" | "cancel" | "reverse">(null);
+  const [dlg, setDlg] = useState<null | "complete" | "confirm" | "cancel" | "reverse" | "weight">(null);
   const loading = s.status === "in_progress";
   const totalPlanned = plans.reduce((t, p) => t + Number(p.planned_quantity), 0);
   const totalLoaded = plans.reduce((t, p) => t + Number(p.loaded_quantity) + Number(p.dispatched_quantity), 0);
@@ -68,6 +69,14 @@ export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupe
           <div><div className="text-xs text-muted-foreground">Planned</div><div className="text-3xl font-semibold tabular-nums text-navy-900">{qty(totalPlanned)}</div></div>
           <div><div className="text-xs text-muted-foreground">{s.status === "dispatched" ? "Dispatched" : "Loaded"}</div><div className="text-3xl font-semibold tabular-nums text-running">{qty(s.status === "dispatched" ? s.dispatched_gross : totalLoaded)}</div></div>
           <div><div className="text-xs text-muted-foreground">Pending</div><div className="text-3xl font-semibold tabular-nums">{qty(Math.max(totalPlanned - totalLoaded, 0))}</div></div>
+          <div>
+            <div className="text-xs text-muted-foreground">Weighbridge (net)</div>
+            <div className="text-xl font-semibold tabular-nums">{weight?.kg ? `${qty(weight.kg)} kg` : "—"}</div>
+            {weight?.kg && s.capacity && /^(kg|kgs|t|mt|ton|tons|tonne|tonnes)$/i.test(String(s.capacity_unit ?? "").trim()) && (
+              <div className="text-xs text-muted-foreground">{Math.round((Number(weight.kg) / (Number(s.capacity) * (/^kg/i.test(String(s.capacity_unit)) ? 1 : 1000))) * 100)}% of capacity</div>
+            )}
+            {perms.entry && s.status !== "cancelled" && <button type="button" className="text-xs font-medium text-navy-800 underline" onClick={() => setDlg("weight")}>{weight?.kg ? "Change" : "Record weight"}</button>}
+          </div>
           <div className="min-w-48 flex-1"><Progress value={totalLoaded} max={totalPlanned} className="h-4" /><div className="mt-1 text-xs text-muted-foreground">{orders.length} dispatch order{orders.length === 1 ? "" : "s"} · {s.customers}</div></div>
         </CardContent>
       </Card>
@@ -103,6 +112,11 @@ export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupe
         </div>}
         fields={variance ? [{ name: "variance", label: "Variance reason", type: "textarea", required: perms.approve }, { name: "remarks", label: "Remarks", type: "textarea" }] : [{ name: "remarks", label: "Remarks", type: "textarea" }]}
         onSubmit={async (v) => safeCall(() => completeLoading(s.id, v.variance, v.remarks))} />}
+      {dlg === "weight" && <FormDialog open onOpenChange={() => setDlg(null)} title={`Weighbridge weight — ${s.vehicle_number}`} successMessage="Weight recorded"
+        description="Net loaded weight from the weighbridge slip. Used for vehicle utilisation (weight ÷ capacity) — box counts are never compared with capacity."
+        fields={[{ name: "kg", label: "Net loaded weight (kg)", type: "number", required: true, min: 1, defaultValue: weight?.kg ? String(weight.kg) : "" },
+          { name: "ref", label: "Weighbridge slip number", type: "text", defaultValue: weight?.ref ?? "" }]}
+        onSubmit={async (v) => { const r = await recordLoadedWeight(s.id, Number(v.kg), v.ref); if (r.ok) router.refresh(); return r; }} />}
       {dlg === "confirm" && <FormDialog open onOpenChange={() => setDlg(null)} title={`Confirm dispatch of ${s.vehicle_number}?`} confirmLabel="Confirm dispatch" successMessage="Dispatch confirmed — stock deducted"
         description={<span>{qty(totalLoaded)} will be deducted from stock and counted as dispatched against {orders.map((o) => o.dispatch_number).join(", ")}. This happens once, even if you press twice.</span>}
         fields={[{ name: "remarks", label: "Remarks", type: "textarea" }]} onSubmit={async (v) => safeCall(() => confirmDispatch(s.id, v.remarks))} />}

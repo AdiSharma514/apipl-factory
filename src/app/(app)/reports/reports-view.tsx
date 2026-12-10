@@ -1,24 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { FileSpreadsheet, Printer } from "lucide-react";
+import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AnalyticsTable } from "@/components/analytics/table";
 import { FilterSelect } from "@/components/data-table/toolbar";
-import { reportTabs, textFilterKeys, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "@/lib/production/report-meta";
+import { reportTabs, textFilterKeys, type ReportData, type ReportFilters, type ReportTab } from "@/lib/production/report-meta";
 import { cn } from "@/lib/utils";
 
-function fmt(v: string | number | null | undefined, c: ReportColumn) {
-  if (v === null || v === undefined || v === "") return c.type === "text" ? "" : "—";
-  if (c.type === "number") return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(Number(v));
-  if (c.type === "hours") return Number(v).toFixed(2);
-  if (c.type === "percent") return `${Number(v).toFixed(1)}%`;
-  return String(v);
-}
 
-export function ReportsView({ report, tab, filters, machines, shifts, customers }: {
-  report: ReportData; tab: ReportTab; filters: ReportFilters;
+export function ReportsView({ report, tab, filters, machines, shifts, customers, showManagement }: {
+  report: ReportData; tab: ReportTab; filters: ReportFilters; showManagement?: boolean;
   machines: { value: string; label: string }[]; shifts: { value: string; label: string }[]; customers: { value: string; label: string }[];
 }) {
   const router = useRouter();
@@ -43,6 +36,7 @@ export function ReportsView({ report, tab, filters, machines, shifts, customers 
       <div className="no-print flex gap-2 text-sm">
         <Link href={`${pathname}?${qs({ tab: "daily" })}`} className={cn("rounded-md px-3 py-1.5 font-medium", !isFg ? "bg-navy-900 text-white" : "bg-muted hover:bg-accent")}>Production</Link>
         <Link href={`${pathname}?${qs({ tab: "fg_stock" })}`} className={cn("rounded-md px-3 py-1.5 font-medium", isFg ? "bg-navy-900 text-white" : "bg-muted hover:bg-accent")}>Finished goods & dispatch</Link>
+        {showManagement && <Link href="/reports?report=daily_production" className="rounded-md bg-muted px-3 py-1.5 font-medium hover:bg-accent">Management</Link>}
       </div>
       <div className="no-print flex gap-1 overflow-x-auto border-b">
         {reportTabs.filter((t) => (t.group === "fg") === isFg).map((t) => (
@@ -72,7 +66,8 @@ export function ReportsView({ report, tab, filters, machines, shifts, customers 
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild><a href={`/reports/export?${qs({})}`}><FileSpreadsheet /> Excel</a></Button>
-          <Button variant="outline" onClick={() => window.print()}><Printer /> Print / PDF</Button>
+          <Button variant="outline" asChild><a href={`/reports/pdf?${qs({})}`}><FileDown /> PDF</a></Button>
+          <Button variant="ghost" onClick={() => window.print()}><Printer /> Print</Button>
         </div>
       </div>
 
@@ -82,33 +77,9 @@ export function ReportsView({ report, tab, filters, machines, shifts, customers 
         {report.note && <p className="mt-1 text-xs text-muted-foreground">{report.note}</p>}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {report.columns.map((c) => <TableHead key={c.key} className={cn("whitespace-nowrap", c.type !== "text" && c.type !== "date" && "text-right")}>{c.label}</TableHead>)}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {report.rows.length === 0 && (
-              <TableRow><TableCell colSpan={report.columns.length} className="py-10 text-center text-muted-foreground">No data for these filters.</TableCell></TableRow>
-            )}
-            {report.rows.map((r, i) => (
-              <TableRow key={i}>
-                {report.columns.map((c) => (
-                  <TableCell key={c.key} className={cn(c.type !== "text" && c.type !== "date" ? "text-right tabular-nums" : "", c.key === "route" && "min-w-80 text-xs")}>{fmt(r[c.key], c)}</TableCell>
-                ))}
-              </TableRow>
-            ))}
-            {report.totals && report.rows.length > 0 && (
-              <TableRow className="bg-muted/60 font-semibold hover:bg-muted/60">
-                {report.columns.map((c) => <TableCell key={c.key} className={cn(c.type !== "text" && c.type !== "date" && "text-right tabular-nums")}>{fmt(report.totals![c.key], c)}</TableCell>)}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="text-xs text-muted-foreground">{report.rows.length} rows · generated {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(new Date())} IST</p>
+      <AnalyticsTable cols={report.columns.map((c) => ({ key: c.key, label: c.label, type: c.type, className: c.key === "route" ? "min-w-80 text-xs" : undefined }))}
+        rows={report.rows} totals={report.totals ?? undefined} />
+      <p className="text-xs text-muted-foreground" suppressHydrationWarning>{report.rows.length} rows · generated {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(new Date())} IST</p>
     </div>
   );
 }
