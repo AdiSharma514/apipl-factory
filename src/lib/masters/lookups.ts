@@ -8,6 +8,7 @@ const lookupQueries: Record<LookupKey, { table: string; select: string; order: s
   processes: { table: "processes", select: "id, process_code, process_name, is_active", order: "sequence_no", label: (r) => `${r.process_name} (${r.process_code})` },
   operators: { table: "operators", select: "id, employee_id, employee_name, is_active", order: "employee_name", label: (r) => `${r.employee_name} (${r.employee_id})` },
   machines: { table: "machines", select: "id, machine_code, machine_name, is_active", order: "machine_code", label: (r) => `${r.machine_code} — ${r.machine_name}` },
+  transporters: { table: "transporters", select: "id, transporter_name, is_active", order: "transporter_name", label: (r) => r.transporter_name },
   shifts: { table: "shifts", select: "id, shift_code, shift_name, is_active", order: "start_time", label: (r) => `${r.shift_name} (${r.shift_code})` },
 };
 

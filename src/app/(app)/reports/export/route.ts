@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   if (report.note) { ws.addRow([]); ws.addRow([report.note]).font = { italic: true, color: { argb: "FF5B6B82" } }; }
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = `APIPL-${tab}-report-${tab === "wip" ? "current" : `${f.from}_to_${f.to}`}.xlsx`;
+  const name = `APIPL-${tab}-report-${f.from}_to_${f.to}.xlsx`;
   return new Response(buf as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

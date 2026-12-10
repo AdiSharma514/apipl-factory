@@ -14,6 +14,8 @@ import type { DowntimeRow, MachineLive, MachineStatusCode, WipRow } from "@/lib/
 import { todayIst } from "@/lib/planning/time";
 import { cn, timeAgo } from "@/lib/utils";
 import { DashboardLive } from "./live";
+import { loadDispatchKpis } from "@/lib/fg/queries";
+import type { LoadingSessionRow } from "@/lib/fg/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -44,6 +46,12 @@ export default async function DashboardPage() {
     ctx.can(P.auditView) ? supabase.from("audit_logs").select("id, occurred_at, username, action, module, new_values, old_values").order("occurred_at", { ascending: false }).limit(8) : Promise.resolve({ data: null }),
   ]);
 
+  const fgView = ctx.can("fg.view") || ctx.can("dispatch.view");
+  const [dk, loadingRes] = await Promise.all([
+    fgView ? loadDispatchKpis(supabase) : Promise.resolve(null),
+    ctx.can("dispatch.view") ? supabase.from("v_loading_sessions").select("*").in("status", ["pending", "in_progress", "completed"]).order("created_at") : Promise.resolve({ data: [] }),
+  ]);
+  const loadingNow = (loadingRes.data ?? []) as LoadingSessionRow[];
   const now = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const tiles: Kpi[] = kpis ? [
     { label: "Total machines", value: kpis.machines_total, icon: Cog, href: "/production" },
@@ -236,6 +244,52 @@ export default async function DashboardPage() {
         </>
       )}
 
+      {dk && (
+        <Card>
+          <CardHeader className="flex-row items-start justify-between">
+            <div><CardTitle>Finished goods & dispatch</CardTitle><CardDescription>Stock and vehicles right now</CardDescription></div>
+            <Link href="/dispatch" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Dispatch <ArrowRight className="size-3" /></Link>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+              {[
+                ["FG available", qty(dk.fg_available), "/fg/stock?status=available", "text-running"],
+                ["Reserved", qty(dk.fg_reserved), "/fg/stock?status=reserved", ""],
+                ["On vehicles", qty(dk.fg_loading), "/dispatch/loading", ""],
+                ["Quality hold", qty(dk.fg_quality_hold), "/fg/stock?status=quality_hold", Number(dk.fg_quality_hold) ? "text-pending" : ""],
+                ["Vehicles loading", String(dk.vehicles_loading), "/dispatch/loading", dk.vehicles_loading ? "text-changeover" : ""],
+                ["Waiting dispatch", String(dk.ready_for_dispatch), "/dispatch/loading", dk.ready_for_dispatch ? "text-maintenance" : ""],
+                ["Dispatched today", qty(dk.qty_dispatched_today), "/dispatch/history", ""],
+                ["Pending order qty", qty(dk.pending_order_qty), "/dispatch/customers", Number(dk.overdue_order_qty) ? "text-breakdown" : ""],
+              ].map(([l, v, h, t]) => (
+                <Link key={l} href={h} className="rounded-md border p-3 hover:shadow-sm">
+                  <div className="text-[11px] font-medium text-muted-foreground">{l}</div><div className={cn("mt-0.5 text-xl font-semibold tabular-nums text-navy-900", t)}>{v}</div>
+                </Link>
+              ))}
+            </div>
+            {(dk.pending_fg_approvals > 0 || Number(dk.overdue_order_qty) > 0 || dk.returns_pending_inspection > 0) && (
+              <div className="flex flex-wrap gap-2 text-sm">
+                {dk.pending_fg_approvals > 0 && <Link href="/fg/receipts" className="rounded-md border border-pending/40 bg-pending-bg/50 px-3 py-1.5"><b>{dk.pending_fg_approvals}</b> FG receipt(s) waiting for quality approval</Link>}
+                {Number(dk.overdue_order_qty) > 0 && <Link href="/dispatch/customers" className="rounded-md border border-breakdown/40 bg-breakdown-bg/50 px-3 py-1.5"><b>{qty(dk.overdue_order_qty)}</b> overdue for delivery</Link>}
+                {dk.returns_pending_inspection > 0 && <Link href="/dispatch/returns" className="rounded-md border px-3 py-1.5"><b>{dk.returns_pending_inspection}</b> return(s) to inspect</Link>}
+              </div>
+            )}
+            {loadingNow.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {loadingNow.map((s) => (
+                  <Link key={s.id} href={`/dispatch/loading/${s.id}`} className="rounded-md border p-3 text-sm hover:shadow-sm">
+                    <div className="flex justify-between"><b className="font-mono">{s.vehicle_number}</b><span className="text-xs text-muted-foreground">{s.status.replace("_", " ")}</span></div>
+                    <div className="truncate text-xs text-muted-foreground">{s.customers}</div>
+                    <div className="mt-1.5 flex items-center gap-2 text-xs"><div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-changeover" style={{ width: `${Math.min(100, Number(s.planned_quantity) ? (Number(s.loading_quantity) / Number(s.planned_quantity)) * 100 : 0)}%` }} /></div>
+                      <span className="tabular-nums">{qty(s.loading_quantity)} / {qty(s.planned_quantity)}</span></div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {activity.data && (
         <Card>
           <CardHeader className="flex-row items-center justify-between">
@@ -246,7 +300,7 @@ export default async function DashboardPage() {
             <ul className="grid gap-3 md:grid-cols-2">
               {(activity.data as { id: number; occurred_at: string; username: string | null; action: string; module: string; new_values: Record<string, unknown> | null; old_values: Record<string, unknown> | null }[]).map((a) => {
                 const v = a.new_values ?? a.old_values ?? {};
-                const label = String(v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.job_number ?? v.order_number ?? v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
+                const label = String(v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.receipt_number ?? v.dispatch_number ?? v.loading_number ?? v.return_number ?? v.registration_number ?? v.location_code ?? v.transporter_name ?? v.job_number ?? v.order_number ?? v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
                 return (
                   <li key={a.id} className="flex gap-3 text-sm">
                     <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
