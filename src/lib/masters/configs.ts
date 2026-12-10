@@ -430,7 +430,137 @@ const units: MasterConfig = {
   }),
 };
 
-export const masterConfigs = { customers, products, machines, processes, operators, shifts, units } as const;
+// -----------------------------------------------------------------------------
+// Finished goods storage locations
+// -----------------------------------------------------------------------------
+const locations: MasterConfig = {
+  key: "locations",
+  table: "fg_storage_locations",
+  title: "FG Storage Locations",
+  singular: "Storage Location",
+  description: "Where finished goods are kept. Stock moves between locations only through stock transfers.",
+  viewPermission: "fg.view",
+  managePermission: "fg.manage",
+  select: "*",
+  orderBy: { column: "location_code" },
+  codeField: "location_code",
+  nameField: "location_name",
+  searchPaths: ["location_code", "location_name", "description"],
+  fields: [
+    { name: "location_code", label: "Location Code", type: "code", required: true, placeholder: "e.g. FG-AREA-03" },
+    { name: "location_name", label: "Location Name", type: "text", required: true, span: 2 },
+    { name: "description", label: "Description", type: "textarea", span: 3 },
+  ],
+  columns: [
+    { key: "location_code", label: "Code", kind: "code", sortable: true },
+    { key: "location_name", label: "Name", sortable: true },
+    { key: "description", label: "Description", hideOnMobile: true },
+    { key: "is_active", label: "Status", kind: "active", sortable: true },
+  ],
+  filters: [],
+  writable: ["location_code", "location_name", "description"],
+  schema: z.object({
+    location_code: code("Location code", 30, /^[A-Z0-9_-]+$/),
+    location_name: req("Location name", 80),
+    description: opt("Description", 300),
+  }),
+};
+
+// -----------------------------------------------------------------------------
+// Transporters
+// -----------------------------------------------------------------------------
+const transporters: MasterConfig = {
+  key: "transporters",
+  table: "transporters",
+  title: "Transporters",
+  singular: "Transporter",
+  description: "Transport companies used for dispatch.",
+  viewPermission: "transport.view",
+  managePermission: "transport.manage",
+  select: "*",
+  orderBy: { column: "transporter_name" },
+  codeField: "transporter_name",
+  nameField: "transporter_name",
+  searchPaths: ["transporter_name", "contact_person", "mobile", "gst_number"],
+  fields: [
+    { name: "transporter_name", label: "Transporter Name", type: "text", required: true, span: 2 },
+    { name: "contact_person", label: "Contact Person", type: "text" },
+    { name: "mobile", label: "Mobile Number", type: "tel" },
+    { name: "email", label: "Email", type: "email" },
+    { name: "gst_number", label: "GST Number", type: "text", uppercase: true },
+    { name: "address", label: "Address", type: "textarea", span: 3 },
+  ],
+  columns: [
+    { key: "transporter_name", label: "Transporter", sortable: true },
+    { key: "contact_person", label: "Contact", hideOnMobile: true },
+    { key: "mobile", label: "Mobile" },
+    { key: "gst_number", label: "GST", hideOnMobile: true },
+    { key: "is_active", label: "Status", kind: "active", sortable: true },
+  ],
+  filters: [],
+  writable: ["transporter_name", "contact_person", "mobile", "email", "gst_number", "address"],
+  schema: z.object({
+    transporter_name: req("Transporter name", 120),
+    contact_person: opt("Contact person", 80),
+    mobile: optMobile(),
+    email: optEmail(),
+    gst_number: optGst(),
+    address: opt("Address", 500),
+  }),
+};
+
+// -----------------------------------------------------------------------------
+// Vehicles
+// -----------------------------------------------------------------------------
+const vehicleStatusLabels = { available: "Available", loading: "Loading", dispatched: "Dispatched", maintenance: "Under Maintenance", inactive: "Inactive" };
+const vehicles: MasterConfig = {
+  key: "vehicles",
+  table: "vehicles",
+  title: "Vehicles",
+  singular: "Vehicle",
+  description: "Trucks used for dispatch. Loading / Dispatched status is set automatically; use the Dispatch screens to mark a vehicle back or under maintenance.",
+  viewPermission: "transport.view",
+  managePermission: "transport.manage",
+  select: "*, transporter:transporters(transporter_name)",
+  orderBy: { column: "registration_number" },
+  codeField: "registration_number",
+  nameField: "registration_number",
+  searchPaths: ["registration_number", "vehicle_type", "driver_name", "driver_mobile", "transporter.transporter_name"],
+  fields: [
+    { name: "registration_number", label: "Registration Number", type: "text", required: true, uppercase: true, placeholder: "e.g. RJ14 GA 1234" },
+    { name: "vehicle_type", label: "Vehicle Type", type: "text", placeholder: "e.g. 32 ft container" },
+    { name: "transporter_id", label: "Transporter", type: "select", lookup: "transporters" },
+    { name: "capacity", label: "Capacity", type: "number", step: "0.01" },
+    { name: "capacity_unit", label: "Capacity Unit", type: "text", placeholder: "tonne / boxes / cft" },
+    { name: "driver_name", label: "Driver Name", type: "text", section: "Driver" },
+    { name: "driver_mobile", label: "Driver Mobile", type: "tel" },
+    { name: "remarks", label: "Remarks", type: "textarea", span: 3 },
+  ],
+  columns: [
+    { key: "registration_number", label: "Vehicle", kind: "code", sortable: true },
+    { key: "vehicle_type", label: "Type", hideOnMobile: true },
+    { key: "transporter", label: "Transporter", path: "transporter.transporter_name", sortable: true, hideOnMobile: true },
+    { key: "driver_name", label: "Driver", hideOnMobile: true },
+    { key: "driver_mobile", label: "Driver Mobile", hideOnMobile: true },
+    { key: "vehicle_status", label: "Vehicle Status", kind: "enum", enumLabels: vehicleStatusLabels, sortable: true },
+    { key: "is_active", label: "Status", kind: "active", sortable: true },
+  ],
+  filters: [{ name: "vehicle_status", label: "Vehicle status", options: Object.entries(vehicleStatusLabels).map(([value, label]) => ({ value, label })) }],
+  writable: ["registration_number", "vehicle_type", "transporter_id", "capacity", "capacity_unit", "driver_name", "driver_mobile", "remarks"],
+  schema: z.object({
+    registration_number: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : v),
+      z.string().min(4, "Enter the registration number").max(15).regex(/^[A-Z0-9 -]+$/, "Letters, numbers, spaces and - only")),
+    vehicle_type: opt("Vehicle type", 60),
+    transporter_id: optUuid(),
+    capacity: optNumber("Capacity"),
+    capacity_unit: opt("Capacity unit", 20),
+    driver_name: opt("Driver name", 80),
+    driver_mobile: optMobile(),
+    remarks: opt("Remarks", 500),
+  }),
+};
+
+export const masterConfigs = { customers, products, machines, processes, operators, shifts, units, locations, transporters, vehicles } as const;
 export type MasterKey = keyof typeof masterConfigs;
 
 export function getMasterConfig(key: string): MasterConfig | null {

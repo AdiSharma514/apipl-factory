@@ -52,7 +52,7 @@ from (values
   ('dispatch_entry', 'transport.view'), ('dispatch_entry', 'transport.manage'), ('dispatch_entry', 'customers.view'), ('dispatch_entry', 'products.view'),
   ('production_entry', 'fg.view'),
   ('store_keeper', 'dashboard.view'), ('store_keeper', 'fg.view'), ('store_keeper', 'fg.manage'), ('store_keeper', 'products.view'),
-  ('store_keeper', 'customers.view'), ('store_keeper', 'units.view'), ('store_keeper', 'orders.view')
+  ('store_keeper', 'customers.view'), ('store_keeper', 'units.view'), ('store_keeper', 'orders.view'), ('store_keeper', 'wip.view')
 ) as m(role_code, perm_code)
 join public.roles r on r.code = m.role_code
 join public.permissions p on p.code = m.perm_code

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type LookupKey = "customers" | "units" | "processes" | "operators" | "machines" | "shifts";
+export type LookupKey = "customers" | "units" | "processes" | "operators" | "machines" | "shifts" | "transporters";
 
 export interface FieldOption {
   value: string;
@@ -49,7 +49,7 @@ export interface FilterDef {
 }
 
 export interface MasterConfig {
-  key: "customers" | "products" | "machines" | "processes" | "operators" | "shifts" | "units";
+  key: "customers" | "products" | "machines" | "processes" | "operators" | "shifts" | "units" | "locations" | "transporters" | "vehicles";
   table: string;
   title: string;
   singular: string;
