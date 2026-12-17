@@ -49,7 +49,7 @@ export default async function IndentPage({ params }: { params: Promise<{ id: str
           ["Decision", d.decided_at ? `${d.decided_by_name ?? ""} · ${istDateTime(d.decided_at)}` : null], ["Remarks", d.decision_remarks]]} />
       </Panel>
       <Panel title="Materials">
-        <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-sm">
+        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[800px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">#</th><th className="font-medium">Material</th><th className="font-medium">Category</th><th className="font-medium">Spec</th>
             <th className="text-right font-medium">Requested</th><th className="text-right font-medium">Ordered</th><th className="text-right font-medium">Pending</th><th className="font-medium">Preferred supplier</th></tr></thead>
           <tbody>{(items ?? []).map((i) => (

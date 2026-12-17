@@ -79,17 +79,17 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><Label>Supplier</Label>
-          <NativeSelect value={h.supplier_id} onChange={(e) => { const s = suppliers.find((x) => x.value === e.target.value); setH({ ...h, supplier_id: e.target.value, payment_terms: h.payment_terms || s?.payment_terms || "" }); }}>
+          <NativeSelect aria-label="Supplier" value={h.supplier_id} onChange={(e) => { const s = suppliers.find((x) => x.value === e.target.value); setH({ ...h, supplier_id: e.target.value, payment_terms: h.payment_terms || s?.payment_terms || "" }); }}>
             <option value="">Select…</option>{suppliers.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</NativeSelect>
           {sup && <p className="mt-1 text-xs text-muted-foreground">{sup.state ?? "State not set"} · {intra ? "CGST + SGST" : "IGST"}</p>}</div>
-        <div><Label>PO date</Label><Input type="date" value={h.po_date} onChange={(e) => setH({ ...h, po_date: e.target.value })} /></div>
-        <div><Label>Expected delivery</Label><Input type="date" value={h.expected_delivery_date} min={h.po_date} onChange={(e) => setH({ ...h, expected_delivery_date: e.target.value })} /></div>
-        <div className="sm:col-span-2"><Label>Delivery location</Label><Input value={h.delivery_location} onChange={(e) => setH({ ...h, delivery_location: e.target.value })} /></div>
-        <div className="sm:col-span-2"><Label>Payment terms</Label><Input value={h.payment_terms} onChange={(e) => setH({ ...h, payment_terms: e.target.value })} /></div>
+        <div><Label>PO date</Label><Input aria-label="PO date" type="date" value={h.po_date} onChange={(e) => setH({ ...h, po_date: e.target.value })} /></div>
+        <div><Label>Expected delivery</Label><Input aria-label="Expected delivery" type="date" value={h.expected_delivery_date} min={h.po_date} onChange={(e) => setH({ ...h, expected_delivery_date: e.target.value })} /></div>
+        <div className="sm:col-span-2"><Label>Delivery location</Label><Input aria-label="Delivery location" value={h.delivery_location} onChange={(e) => setH({ ...h, delivery_location: e.target.value })} /></div>
+        <div className="sm:col-span-2"><Label>Payment terms</Label><Input aria-label="Payment terms" value={h.payment_terms} onChange={(e) => setH({ ...h, payment_terms: e.target.value })} /></div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[1250px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1250px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground">
             <th className="w-8 px-2 py-2">#</th><th className="font-medium">Material</th><th className="w-20 font-medium">GSM</th><th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th>
             <th className="w-28 font-medium">Quantity</th><th className="w-28 font-medium">Rate ₹</th><th className="w-20 font-medium">Disc %</th><th className="w-20 font-medium">GST %</th>
@@ -121,8 +121,8 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="space-y-3">
-          <div><Label>Remarks / terms printed on the PO</Label><Textarea rows={3} value={h.remarks} onChange={(e) => setH({ ...h, remarks: e.target.value })} /></div>
-          {revision && <div><Label>Reason for revision (required)</Label><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Rate revised by mill from 1 Dec" />
+          <div><Label>Remarks / terms printed on the PO</Label><Textarea aria-label="Remarks / terms printed on the PO" rows={3} value={h.remarks} onChange={(e) => setH({ ...h, remarks: e.target.value })} /></div>
+          {revision && <div><Label>Reason for revision (required)</Label><Textarea aria-label="Reason for revision (required)" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Rate revised by mill from 1 Dec" />
             <p className="mt-1 text-xs text-muted-foreground">The current version is kept in the revision history and the PO goes back for approval.</p></div>}
         </div>
         <div className="space-y-1.5 rounded-lg border bg-card p-4 text-sm">

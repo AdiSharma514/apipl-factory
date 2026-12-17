@@ -18,7 +18,7 @@ export default async function AdjustmentsPage() {
     <div className="mx-auto max-w-[1400px]">
       <PageHeader eyebrow="Inventory" title="Stock adjustments"
         description="Physical count differences, damage found in the store, weighbridge corrections. Requested from a reel's page with a reason; stock changes only when an authorised user approves." />
-      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[1000px] text-sm">
+      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
         <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Number</th><th className="font-medium">Requested</th><th className="font-medium">Reel / lot</th>
           <th className="text-right font-medium">Adjustment</th><th className="font-medium">Reason</th><th className="font-medium">Status</th><th className="font-medium">Decision</th><th className="px-3" /></tr></thead>
         <tbody>{(data ?? []).map((a) => (

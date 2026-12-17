@@ -65,12 +65,12 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><Label>Supplier / PO</Label><p className="pt-2 text-sm font-medium">{supplier} · {poNumber}</p></div>
-        <div><Label>GRN date</Label><Input type="date" value={h.grn_date} max={todayIst()} onChange={(e) => setH({ ...h, grn_date: e.target.value })} /></div>
-        <div><Label>Vehicle number</Label><Input value={h.vehicle_number} onChange={(e) => setH({ ...h, vehicle_number: e.target.value.toUpperCase() })} placeholder="RJ14 GB 1234" /></div>
-        <div><Label>Supplier invoice number</Label><Input value={h.invoice_number} onChange={(e) => setH({ ...h, invoice_number: e.target.value })} /></div>
-        <div><Label>Invoice date</Label><Input type="date" value={h.invoice_date} max={h.grn_date} onChange={(e) => setH({ ...h, invoice_date: e.target.value })} /></div>
-        <div><Label>Received by</Label><Input value={h.received_by_name} onChange={(e) => setH({ ...h, received_by_name: e.target.value })} placeholder="Your name if blank" /></div>
-        <div><Label>Remarks</Label><Input value={h.remarks} onChange={(e) => setH({ ...h, remarks: e.target.value })} /></div>
+        <div><Label>GRN date</Label><Input aria-label="GRN date" type="date" value={h.grn_date} max={todayIst()} onChange={(e) => setH({ ...h, grn_date: e.target.value })} /></div>
+        <div><Label>Vehicle number</Label><Input aria-label="Vehicle number" value={h.vehicle_number} onChange={(e) => setH({ ...h, vehicle_number: e.target.value.toUpperCase() })} placeholder="RJ14 GB 1234" /></div>
+        <div><Label>Supplier invoice number</Label><Input aria-label="Supplier invoice number" value={h.invoice_number} onChange={(e) => setH({ ...h, invoice_number: e.target.value })} /></div>
+        <div><Label>Invoice date</Label><Input aria-label="Invoice date" type="date" value={h.invoice_date} max={h.grn_date} onChange={(e) => setH({ ...h, invoice_date: e.target.value })} /></div>
+        <div><Label>Received by</Label><Input aria-label="Received by" value={h.received_by_name} onChange={(e) => setH({ ...h, received_by_name: e.target.value })} placeholder="Your name if blank" /></div>
+        <div><Label>Remarks</Label><Input aria-label="Remarks" value={h.remarks} onChange={(e) => setH({ ...h, remarks: e.target.value })} /></div>
       </div>
 
       {poLines.map((pl) => {
@@ -86,7 +86,7 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
             </div>
             {l.include && (pl.is_paper ? (
               <div className="overflow-x-auto p-2">
-                <table className="w-full min-w-[1000px] text-sm">
+                <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
                   <thead><tr className="text-left text-xs text-muted-foreground"><th className="w-8 px-1">#</th><th className="font-medium">Mill reel no</th><th className="w-28 font-medium">Layer</th><th className="w-20 font-medium">GSM</th>
                     <th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th><th className="w-24 font-medium">Gross kg</th><th className="w-24 font-medium">Core kg</th><th className="w-24 text-right font-medium">Net kg</th><th className="font-medium">Location</th><th className="w-20" /></tr></thead>
                   <tbody>{l.reels.map((r, i) => (
@@ -117,8 +117,8 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
             ) : (
               <div className="grid gap-3 p-4 sm:grid-cols-3">
                 <div><Label>Received quantity ({pl.unit})</Label><Input type="number" min={0} value={l.received_qty} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, received_qty: e.target.value }))} aria-label={`Received ${pl.material}`} /></div>
-                <div><Label>Batch</Label><Input value={l.batch_number} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, batch_number: e.target.value }))} /></div>
-                <div><Label>Location</Label><NativeSelect value={l.storage_location_id} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, storage_location_id: e.target.value }))}><option value="">—</option>{locations.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>
+                <div><Label>Batch</Label><Input aria-label="Batch" value={l.batch_number} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, batch_number: e.target.value }))} /></div>
+                <div><Label>Location</Label><NativeSelect aria-label="Location" value={l.storage_location_id} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, storage_location_id: e.target.value }))}><option value="">—</option>{locations.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>
               </div>
             ))}
           </div>

@@ -27,7 +27,7 @@ export default async function GrnListPage({ searchParams }: { searchParams: Prom
         actions={ctx.can("grn.manage") && <Button asChild><Link href="/purchase/grn/new"><Plus /> Receive goods</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/grn?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[1050px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1050px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">GRN</th><th className="font-medium">Date</th><th className="font-medium">Supplier</th><th className="font-medium">PO</th>
             <th className="font-medium">Invoice</th><th className="text-right font-medium">Reels</th><th className="text-right font-medium">Received</th><th className="text-right font-medium">Accepted</th>
             <th className="text-right font-medium">Rejected</th><th className="text-right font-medium">Value</th><th className="font-medium">Status</th></tr></thead>

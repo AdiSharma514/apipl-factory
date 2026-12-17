@@ -42,7 +42,7 @@ export function InspectionForm({ grnId, reels, items }: { grnId: string; reels: 
   return (
     <div className="space-y-3">
       {reels.length > 0 && <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[800px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Reel ID</th><th className="font-medium">Mill reel</th><th className="font-medium">Material</th>
             <th className="text-right font-medium">Net kg</th><th className="w-44 font-medium">Result</th><th className="font-medium">Reason</th></tr></thead>
           <tbody>{reels.map((r) => (
@@ -62,11 +62,11 @@ export function InspectionForm({ grnId, reels, items }: { grnId: string; reels: 
           <div className="text-xs text-muted-foreground">Received {qty(i.received, i.unit)}{i.batch ? ` · batch ${i.batch}` : ""}</div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <div><Label>Accepted</Label><Input type="number" min={0} value={is[i.id].accepted_qty} onChange={(e) => setIs({ ...is, [i.id]: { ...is[i.id], accepted_qty: e.target.value, rejected_qty: String(Math.max(0, Math.round((i.received - Number(e.target.value || 0)) * 1000) / 1000)) } })} aria-label={`Accepted ${i.material}`} /></div>
-            <div><Label>Rejected</Label><Input type="number" min={0} value={is[i.id].rejected_qty} onChange={(e) => setIs({ ...is, [i.id]: { ...is[i.id], rejected_qty: e.target.value, accepted_qty: String(Math.max(0, Math.round((i.received - Number(e.target.value || 0)) * 1000) / 1000)) } })} /></div>
+            <div><Label>Rejected</Label><Input aria-label="Rejected" type="number" min={0} value={is[i.id].rejected_qty} onChange={(e) => setIs({ ...is, [i.id]: { ...is[i.id], rejected_qty: e.target.value, accepted_qty: String(Math.max(0, Math.round((i.received - Number(e.target.value || 0)) * 1000) / 1000)) } })} /></div>
           </div>
           {Number(is[i.id].rejected_qty) > 0 && <Input className="mt-2" placeholder="Reason for rejection" value={is[i.id].reason} onChange={(e) => setIs({ ...is, [i.id]: { ...is[i.id], reason: e.target.value } })} />}
         </div>))}</div>}
-      <div><Label>Inspection remarks</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+      <div><Label>Inspection remarks</Label><Input aria-label="Inspection remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
       {error && <p className="rounded-md border border-breakdown/30 bg-breakdown-bg px-3 py-2 text-sm text-breakdown">{error}</p>}
       <Button onClick={save} disabled={pending}>{pending && <Loader2 className="animate-spin" />}Save inspection & update stock</Button>
     </div>

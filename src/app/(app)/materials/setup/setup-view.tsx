@@ -95,7 +95,7 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
         <div className="flex flex-wrap items-center gap-2"><SearchInput value={q} onChange={setQ} /><span className="flex-1" />
           <NativeSelect value={newCat} onChange={(e) => setNewCat(e.target.value)} className="w-52" aria-label="Category for new material">{categories.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{String(c.name)}</option>)}</NativeSelect>
           <Button onClick={() => setDlg({ kind: "material", category: categories.find((c) => c.id === newCat)! })}><Plus /> New material</Button></div>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[1000px] text-sm">
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Code</th><th className="font-medium">Name</th><th className="font-medium">Category</th><th className="font-medium">Spec / details</th>
             <th className="text-right font-medium">Minimum</th><th className="text-right font-medium">Stock</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
           <tbody>{materials.filter((m) => !q || [m.material_code, m.material_name, m.category_name].some((x) => String(x).toLowerCase().includes(q.toLowerCase()))).map((m) => (
@@ -110,7 +110,7 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
       </>}
       {tab === "categories" && <>
         <Button onClick={() => setDlg({ kind: "category" })}><Plus /> New category</Button>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full text-sm">
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Category</th><th className="font-medium">Type</th><th className="font-medium">Extra fields</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
           <tbody>{categories.map((c) => (
             <tr key={c.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(c.name)}</td><td className="text-xs">{c.is_paper ? "Paper — tracked reel by reel" : "Consumable — tracked by lot / batch"}</td>
@@ -119,7 +119,7 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
       </>}
       {tab === "locations" && <>
         <Button onClick={() => setDlg({ kind: "location" })}><Plus /> New location</Button>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full text-sm">
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Code</th><th className="font-medium">Name</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
           <tbody>{locations.map((l) => (
             <tr key={l.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(l.location_code)}</td><td>{String(l.location_name)}</td><td><ActiveBadge active={!!l.is_active} /></td>

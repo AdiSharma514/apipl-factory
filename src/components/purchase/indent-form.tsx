@@ -63,17 +63,17 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
   return (
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div><Label>Indent date</Label><Input type="date" value={h.indent_date} onChange={(e) => setH({ ...h, indent_date: e.target.value })} /></div>
-        <div><Label>Required by</Label><Input type="date" value={h.required_date} min={h.indent_date} onChange={(e) => setH({ ...h, required_date: e.target.value })} /></div>
-        <div><Label>Priority</Label><NativeSelect value={h.priority} onChange={(e) => setH({ ...h, priority: e.target.value })}>
+        <div><Label>Indent date</Label><Input aria-label="Indent date" type="date" value={h.indent_date} onChange={(e) => setH({ ...h, indent_date: e.target.value })} /></div>
+        <div><Label>Required by</Label><Input aria-label="Required by" type="date" value={h.required_date} min={h.indent_date} onChange={(e) => setH({ ...h, required_date: e.target.value })} /></div>
+        <div><Label>Priority</Label><NativeSelect aria-label="Priority" value={h.priority} onChange={(e) => setH({ ...h, priority: e.target.value })}>
           <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></NativeSelect></div>
-        <div><Label>For job (optional)</Label><NativeSelect value={h.production_job_id} onChange={(e) => setH({ ...h, production_job_id: e.target.value })}>
+        <div><Label>For job (optional)</Label><NativeSelect aria-label="For job (optional)" value={h.production_job_id} onChange={(e) => setH({ ...h, production_job_id: e.target.value })}>
           <option value="">—</option>{jobs.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}</NativeSelect></div>
-        <div className="sm:col-span-2 lg:col-span-4"><Label>Reason</Label><Textarea rows={2} value={h.reason} onChange={(e) => setH({ ...h, reason: e.target.value })} placeholder="Why is this needed?" /></div>
+        <div className="sm:col-span-2 lg:col-span-4"><Label>Reason</Label><Textarea aria-label="Reason" rows={2} value={h.reason} onChange={(e) => setH({ ...h, reason: e.target.value })} placeholder="Why is this needed?" /></div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[1100px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1100px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground">
             <th className="w-8 px-2 py-2">#</th><th className="font-medium">Material (or category)</th><th className="font-medium">Description</th>
             <th className="w-20 font-medium">GSM</th><th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th><th className="w-28 font-medium">Quantity</th>

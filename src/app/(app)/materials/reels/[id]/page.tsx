@@ -44,7 +44,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
         <KpiCard label="Consumed" value={qty(r.consumed)} /><KpiCard label="Wasted" value={qty(r.wastage)} tone={Number(r.wastage) > 0 ? "warn" : "neutral"} />
       </div>
       <Panel title="Movement history" description="Every change to this reel, in order. Balance = weight in the store (incl. reserved).">
-        <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-sm">
+        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Date</th><th className="font-medium">Type</th><th className="font-medium">Document</th><th className="font-medium">Job</th>
             <th className="text-right font-medium">In</th><th className="text-right font-medium">Out</th><th className="text-right font-medium">Floor ±</th><th className="text-right font-medium">Balance</th>
             <th className="font-medium">User</th><th className="font-medium">Remarks</th></tr></thead>
@@ -57,7 +57,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Issues & consumption">
-          <table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Issue</th><th className="font-medium">Layer</th><th className="text-right font-medium">Issued</th><th className="text-right font-medium">Used</th><th className="text-right font-medium">Wasted</th><th className="text-right font-medium">Returned</th><th className="text-right font-medium">Open</th></tr></thead>
+          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Issue</th><th className="font-medium">Layer</th><th className="text-right font-medium">Issued</th><th className="text-right font-medium">Used</th><th className="text-right font-medium">Wasted</th><th className="text-right font-medium">Returned</th><th className="text-right font-medium">Open</th></tr></thead>
             <tbody>{(issues ?? []).map((i) => (
               <tr key={i.id} className="border-b last:border-0"><td className="py-1.5"><Link className="text-primary hover:underline" href={`/materials/issues/${i.issue_id}`}>{i.issue_number}</Link><div className="text-xs text-muted-foreground">{istDate(i.issue_date)}</div></td>
                 <td className="text-xs">{i.layer_position ? layerNames[i.layer_position] : ""}</td><td className="text-right tabular-nums">{qty(i.quantity)}</td><td className="text-right tabular-nums">{qty(i.consumed_qty)}</td>
@@ -65,7 +65,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
               {!issues?.length && <tr><td colSpan={7} className="py-4 text-center text-xs text-muted-foreground">Not issued yet.</td></tr>}</tbody></table>
         </Panel>
         <Panel title="Reservations">
-          <table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Job</th><th className="text-right font-medium">Quantity</th><th className="text-right font-medium">Open</th><th className="font-medium">Status</th></tr></thead>
+          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Job</th><th className="text-right font-medium">Quantity</th><th className="text-right font-medium">Open</th><th className="font-medium">Status</th></tr></thead>
             <tbody>{(rsv ?? []).map((x) => (
               <tr key={x.id} className="border-b last:border-0"><td className="py-1.5">{x.reservation_number}<div className="text-xs text-muted-foreground">{istDateTime(x.created_at)} · {x.created_by_name}</div></td>
                 <td><Link className="text-primary hover:underline" href={`/materials/issues/new?job=${x.production_job_id}`}>{x.job_number}</Link></td><td className="text-right tabular-nums">{qty(x.quantity)}</td>

@@ -282,8 +282,7 @@ alter table public.material_transactions
   add constraint material_transactions_qty_check check (quantity <> 0),
   add constraint material_transactions_consumption_job check (txn_type <> 'consumption' or production_job_id is not null),
   add constraint material_transactions_floor_out check (txn_type not in ('consumption', 'wastage') or (bucket = 'floor' and quantity < 0)),
-  add constraint material_transactions_reserved_ref check (bucket <> 'reserved' or reservation_id is not null),
-  add constraint material_transactions_floor_ref check (bucket <> 'floor' or issue_item_id is not null) not valid;
+  add constraint material_transactions_reserved_ref check (bucket <> 'reserved' or reservation_id is not null);
 create index if not exists material_transactions_issue_item_idx on public.material_transactions (issue_item_id) where issue_item_id is not null;
 create index if not exists material_transactions_reservation_idx on public.material_transactions (reservation_id) where reservation_id is not null;
 
@@ -312,12 +311,12 @@ do $$
 declare g record; iid uuid; item uuid;
 begin
   for g in select t.transaction_number, t.lot_id, t.material_id, t.plant_id, max(t.production_job_id::text)::uuid as job, max(t.machine_id::text)::uuid as machine,
-                  min(t.txn_date) as at, max(t.created_by_name) as by, sum(t.quantity) filter (where t.bucket = 'floor') as qty, max(t.layer_position) as layer
+                  min(t.txn_date) as at, max(t.created_by_name) as issued_by, sum(t.quantity) filter (where t.bucket = 'floor') as qty, max(t.layer_position) as layer
              from public.material_transactions t
             where t.txn_type = 'issue' and t.issue_item_id is null
             group by t.transaction_number, t.lot_id, t.material_id, t.plant_id loop
     insert into public.material_issues (issue_number, plant_id, issue_date, production_job_id, machine_id, issued_by_name, remarks)
-    values (app_private.next_document_number('ISS'), g.plant_id, g.at, g.job, g.machine, g.by, 'Recorded before purchase & inventory (' || g.transaction_number || ')')
+    values (app_private.next_document_number('ISS'), g.plant_id, g.at, g.job, g.machine, g.issued_by, 'Recorded before purchase & inventory (' || g.transaction_number || ')')
     returning id into iid;
     insert into public.material_issue_items (issue_id, line_no, lot_id, material_id, quantity, layer_position)
     values (iid, 1, g.lot_id, g.material_id, g.qty, g.layer) returning id into item;
@@ -331,7 +330,8 @@ begin
   update public.material_transactions t set issue_id = ii.issue_id from public.material_issue_items ii where ii.id = t.issue_item_id and t.issue_id is null;
 end $$;
 alter table public.material_transactions enable trigger material_transactions_immutable;
-alter table public.material_transactions validate constraint material_transactions_floor_ref;
+-- every floor movement now belongs to an issue line
+alter table public.material_transactions add constraint material_transactions_floor_ref check (bucket <> 'floor' or issue_item_id is not null);
 
 -- -----------------------------------------------------------------------------
 -- Helpers

@@ -35,7 +35,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
           ["Received by", i.received_by_name], ["Confirmed", i.received_confirmed_at ? `${i.confirmed_by_name ?? ""} · ${istDateTime(i.received_confirmed_at)}` : "Not yet"], ["Remarks", i.remarks]]} />
       </Panel>
       <Panel title="Lines" description="Open = issued and not yet consumed, wasted or returned.">
-        <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-sm">
+        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">#</th><th className="font-medium">Reel / lot</th><th className="font-medium">Material</th><th className="font-medium">Layer</th>
             <th className="text-right font-medium">Issued</th><th className="text-right font-medium">Consumed</th><th className="text-right font-medium">Wastage</th><th className="text-right font-medium">Damaged</th>
             <th className="text-right font-medium">Returned</th><th className="text-right font-medium">Open</th></tr></thead>
@@ -53,7 +53,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
         </Panel>
       )}
       {(rets ?? []).length > 0 && <Panel title="Recorded">
-        <table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Date / time</th><th className="text-right font-medium">Consumed</th><th className="text-right font-medium">Wastage</th><th className="text-right font-medium">Damaged</th><th className="text-right font-medium">Returned</th><th className="font-medium">By</th><th className="font-medium">Remarks</th></tr></thead>
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Date / time</th><th className="text-right font-medium">Consumed</th><th className="text-right font-medium">Wastage</th><th className="text-right font-medium">Damaged</th><th className="text-right font-medium">Returned</th><th className="font-medium">By</th><th className="font-medium">Remarks</th></tr></thead>
           <tbody>{(rets ?? []).map((r) => (
             <tr key={r.id} className="border-b last:border-0"><td className="py-1.5">{r.return_number}</td><td className="text-xs">{istDateTime(r.return_date)}</td><td className="text-right tabular-nums">{qty(r.consumed_qty)}</td>
               <td className="text-right tabular-nums">{qty(r.wastage_qty)}</td><td className="text-right tabular-nums">{qty(r.damaged_qty)}</td><td className="text-right tabular-nums">{qty(r.returned_qty)}</td>

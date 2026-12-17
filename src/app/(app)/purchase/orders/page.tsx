@@ -42,7 +42,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/orders?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[1000px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">PO</th><th className="font-medium">Date</th><th className="font-medium">Supplier</th>
             <th className="font-medium">Expected</th><th className="text-right font-medium">Ordered</th><th className="text-right font-medium">Received</th><th className="text-right font-medium">Pending</th>
             <th className="text-right font-medium">Value</th><th className="font-medium">Status</th></tr></thead>

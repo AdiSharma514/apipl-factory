@@ -55,7 +55,7 @@ export function ReelsView({ rows, initialMaterial, canHold, canApprove }: { rows
         <NativeSelect className="w-36" value={f.age} onChange={(e) => set("age", e.target.value)} aria-label="Age"><option value="">Any age</option><option value="30">Older than 30 days</option><option value="60">Older than 60 days</option><option value="90">Older than 90 days</option><option value="180">Older than 180 days</option></NativeSelect>
       </div>
       <p className="text-sm"><b>{tot.n}</b> reels · stock <b>{qty(tot.kg)} kg</b> · available <b>{qty(tot.avail)} kg</b>{showVal && <> · value <b>{inr(tot.val, 0)}</b></>}</p>
-      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[1400px] text-sm">
+      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1400px] text-sm">
         <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Reel ID</th><th className="font-medium">Mill reel</th><th className="font-medium">Material</th>
           <th className="text-right font-medium">GSM</th><th className="text-right font-medium">BF</th><th className="text-right font-medium">Width</th><th className="font-medium">Supplier</th><th className="font-medium">Received</th>
           <th className="text-right font-medium">Age</th><th className="font-medium">Location</th><th className="text-right font-medium">Original kg</th><th className="text-right font-medium">Current kg</th>

@@ -32,7 +32,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
         actions={ctx.can("materials.issue") && <Button asChild><Link href="/materials/issues/new">New issue</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/materials/issues?tab=${id}`} />
       {tab !== "returns" ? (
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[1100px] text-sm">
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1100px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Issue</th><th className="font-medium">Date / time</th><th className="font-medium">Job</th><th className="font-medium">Operation</th>
             <th className="font-medium">Reels / lots</th><th className="text-right font-medium">Issued</th><th className="text-right font-medium">Open on floor</th><th className="font-medium">Issued by</th><th className="font-medium">Received by</th></tr></thead>
           <tbody>{(issues.data ?? []).map((i: Record<string, unknown>) => (
@@ -46,7 +46,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
               <td className="text-xs">{String(i.received_by_name ?? "")}{i.received_confirmed_at ? <Badge variant="running" className="ml-1">confirmed</Badge> : <Badge variant="pending" className="ml-1">not confirmed</Badge>}</td></tr>))}
             {!issues.data?.length && <tr><td colSpan={9} className="py-10 text-center text-muted-foreground">Nothing here.</td></tr>}</tbody></table></div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[1000px] text-sm">
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Number</th><th className="font-medium">Date / time</th><th className="font-medium">Original issue</th><th className="font-medium">Job</th>
             <th className="font-medium">Reels</th><th className="text-right font-medium">Consumed</th><th className="text-right font-medium">Wastage</th><th className="text-right font-medium">Damaged</th><th className="text-right font-medium">Returned</th><th className="font-medium">By</th></tr></thead>
           <tbody>{(returns.data ?? []).map((r: Record<string, unknown>) => (

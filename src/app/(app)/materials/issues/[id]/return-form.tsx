@@ -43,7 +43,7 @@ export function ReturnForm({ issueId, lines }: { issueId: string; lines: L[] }) 
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm">
+      <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[900px] text-sm">
         <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Line</th><th className="text-right font-medium">Open</th><th className="w-28 font-medium">Consumed</th>
           <th className="w-28 font-medium">Wastage</th><th className="w-28 font-medium">Damaged</th><th className="w-28 font-medium">Return to store</th><th className="font-medium">Reason</th><th className="text-right font-medium">Left open</th></tr></thead>
         <tbody>{lines.map((l) => { const left = l.open - sum(v[l.id]); return (
@@ -53,7 +53,7 @@ export function ReturnForm({ issueId, lines }: { issueId: string; lines: L[] }) 
             <td className="px-1 py-1"><Input value={v[l.id].reason} onChange={(e) => set(l.id, "reason", e.target.value)} placeholder="e.g. edge trim, set-up waste" /></td>
             <td className={`text-right tabular-nums ${left < -0.0005 ? "font-medium text-breakdown" : ""}`}>{qty(Math.round(left * 1000) / 1000)}</td></tr>); })}</tbody></table></div>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[260px] flex-1"><Label>Remarks</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+        <div className="min-w-[260px] flex-1"><Label>Remarks</Label><Input aria-label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
         <Button onClick={save} disabled={pending}>{pending && <Loader2 className="animate-spin" />}Save</Button>
       </div>
       {error && <p className="rounded-md border border-breakdown/30 bg-breakdown-bg px-3 py-2 text-sm text-breakdown">{error}</p>}

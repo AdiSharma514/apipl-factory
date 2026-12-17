@@ -12,7 +12,7 @@ const date = (v: unknown) => (v ? new Intl.DateTimeFormat("en-IN", { day: "2-dig
 
 function wrap(text: string, font: PDFFont, size: number, width: number) {
   const out: string[] = [];
-  for (const para of clean(text).split(/\n/)) {
+  for (const para of String(text ?? "").split(/\n/).map(clean)) {
     let line = "";
     for (const w of para.split(" ")) {
       const t = line ? `${line} ${w}` : w;

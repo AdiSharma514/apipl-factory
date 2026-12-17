@@ -28,7 +28,7 @@ export default async function IndentsPage({ searchParams }: { searchParams: Prom
         actions={ctx.can("indent.create") && <Button asChild><Link href="/purchase/indents/new"><Plus /> New indent</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/indents?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[900px] text-sm">
+        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[900px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Indent</th><th className="font-medium">Date</th><th className="font-medium">Materials</th>
             <th className="font-medium">Required by</th><th className="font-medium">Priority</th><th className="font-medium">Requested by</th><th className="font-medium">Status</th></tr></thead>
           <tbody>{(data ?? []).map((r) => (

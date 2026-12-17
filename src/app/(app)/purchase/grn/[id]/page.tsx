@@ -41,7 +41,7 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
           ["Value (accepted, incl. GST)", g.invoice_value !== null ? inr(g.invoice_value) : null], ["Remarks", g.remarks], ["Inspection remarks", g.inspection_remarks], ["Cancelled", g.cancel_reason]]} />
       </Panel>
       <Panel title="Lines">
-        <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm">
+        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[900px] text-sm">
           <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">#</th><th className="font-medium">Material</th><th className="font-medium">Batch</th><th className="font-medium">Location</th>
             <th className="text-right font-medium">PO qty</th><th className="text-right font-medium">Received</th><th className="text-right font-medium">Accepted</th><th className="text-right font-medium">Rejected</th>
             <th className="text-right font-medium">Rate</th><th className="font-medium">Rejection reason</th></tr></thead>
@@ -60,7 +60,7 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
         </Panel>
       ) : rl.length > 0 && (
         <Panel title={`Reels (${rl.length})`} description={g.status === "draft" ? "Reel IDs are given when the GRN is marked received." : undefined}>
-          <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-sm">
+          <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
             <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Reel ID</th><th className="font-medium">Mill reel</th><th className="font-medium">Material</th><th className="font-medium">Layer</th>
               <th className="text-right font-medium">GSM</th><th className="text-right font-medium">BF</th><th className="text-right font-medium">Width</th><th className="text-right font-medium">Gross</th>
               <th className="text-right font-medium">Core</th><th className="text-right font-medium">Net</th><th className="font-medium">Location</th><th className="font-medium">Quality</th></tr></thead>
