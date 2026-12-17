@@ -43,7 +43,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Purchase orders">
-          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">PO</th><th className="font-medium">Date</th><th className="font-medium">Status</th><th className="text-right font-medium">Pending</th><th className="text-right font-medium">Value</th></tr></thead>
+          <table className="data-table text-sm"><thead><tr><th>PO</th><th>Date</th><th>Status</th><th className="text-right">Pending</th><th className="text-right">Value</th></tr></thead>
             <tbody>{(pos.data ?? []).map((p) => (
               <tr key={p.id} className="border-b last:border-0"><td className="py-1.5"><Link className="text-primary hover:underline" href={`/purchase/orders/${p.id}`}>{p.po_number}</Link></td>
                 <td>{istDate(p.po_date)}</td><td><StatusPill meta={poStatus} status={p.status} />{p.is_overdue && <span className="ml-1 text-xs text-breakdown">overdue</span>}</td>
@@ -51,7 +51,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               {!pos.data?.length && <tr><td colSpan={5} className="py-4 text-center text-xs text-muted-foreground">No purchase orders.</td></tr>}</tbody></table>
         </Panel>
         <Panel title="Goods received" description={`${reels.data?.length ?? 0} reels / lots in inventory came from this supplier.`}>
-          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">GRN</th><th className="font-medium">Date</th><th className="font-medium">Invoice</th><th className="font-medium">Status</th><th className="text-right font-medium">Accepted</th><th className="text-right font-medium">Value</th></tr></thead>
+          <table className="data-table text-sm"><thead><tr><th>GRN</th><th>Date</th><th>Invoice</th><th>Status</th><th className="text-right">Accepted</th><th className="text-right">Value</th></tr></thead>
             <tbody>{(grns.data ?? []).map((g) => (
               <tr key={g.id} className="border-b last:border-0"><td className="py-1.5"><Link className="text-primary hover:underline" href={`/purchase/grn/${g.id}`}>{g.grn_number}</Link></td>
                 <td>{istDate(g.grn_date)}</td><td className="text-xs">{g.invoice_number ?? "—"}</td><td><StatusPill meta={grnStatus} status={g.status} /></td>
@@ -60,7 +60,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         </Panel>
       </div>
       <Panel title="Payments">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Date</th><th className="font-medium">Mode</th><th className="font-medium">Reference</th><th className="text-right font-medium">Amount</th><th className="font-medium">By</th><th /></tr></thead>
+        <table className="data-table text-sm"><thead><tr><th>Number</th><th>Date</th><th>Mode</th><th>Reference</th><th className="text-right">Amount</th><th>By</th><th /></tr></thead>
           <tbody>{(pays.data ?? []).map((p) => (
             <tr key={p.id} className={`border-b last:border-0 ${p.status === "cancelled" ? "text-muted-foreground line-through" : ""}`}>
               <td className="py-1.5">{p.payment_number}</td><td>{istDate(p.payment_date)}</td><td className="text-xs">{String(p.mode).replace("_", " ")}</td><td className="text-xs">{p.reference ?? ""}</td>

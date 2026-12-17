@@ -76,7 +76,7 @@ export function IssueWorkbench({ jobId, req, operations, machines, consumables }
       {req.paper.available && <p className="text-sm text-muted-foreground">Sheet deckle {req.deckle_mm} mm · reels from {req.deckle_mm} to {Number(req.deckle_mm) + req.width_tolerance_mm} mm are marked as fitting · {qty(req.paper.kg_per_box)} kg paper per box incl. {req.paper.wastage_pct}% allowance for wastage.</p>}
 
       {req.reservations.length > 0 && <Panel title="Reserved for this job" description="Tick to issue. Releasing puts the reel back into available stock.">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><tbody>{req.reservations.map((r) => (
+        <table className="data-table text-sm"><tbody>{req.reservations.map((r) => (
           <tr key={r.id} className="border-b last:border-0"><td className="w-8 py-1.5"><input type="checkbox" className="size-4" checked={!!picks[`r:${r.id}`]} onChange={() => pickRsv(r)} aria-label={`Issue reserved ${r.reel}`} /></td>
             <td className="font-medium">{r.reel}</td><td className="text-xs">{r.material} · {r.gsm} GSM{r.width ? ` · ${r.width} mm` : ""}</td><td className="text-xs">{r.number}</td>
             <td className="text-right tabular-nums">{qty(r.open)} kg</td>
@@ -89,9 +89,9 @@ export function IssueWorkbench({ jobId, req, operations, machines, consumables }
           <Panel key={l.position} title={`${l.position}. ${l.name} — ${l.gsm} GSM${l.bf ? ` / ${l.bf} BF` : ""}`}
             description={`Required ${qty(l.required_kg)} kg · issued ${qty(l.issued_kg)} · reserved ${qty(l.reserved_kg)} · still to cover ${qty(need)} kg`}
             actions={need <= 0 ? <Badge variant="running">Covered</Badge> : l.matching.length === 0 ? <Badge variant="breakdown">No matching reel in stock</Badge> : undefined}>
-            {l.matching.length > 0 ? <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[800px] text-sm">
-              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="w-8" /><th className="py-1 font-medium">Reel</th><th className="text-right font-medium">GSM</th><th className="text-right font-medium">BF</th>
-                <th className="text-right font-medium">Width</th><th className="font-medium">Supplier</th><th className="font-medium">Location</th><th className="text-right font-medium">Age</th><th className="text-right font-medium">Available kg</th><th className="w-36 font-medium">Take kg</th></tr></thead>
+            {l.matching.length > 0 ? <div className="overflow-x-auto"><table className="data-table min-w-[800px] text-sm">
+              <thead><tr><th className="w-8" /><th>Reel</th><th className="text-right">GSM</th><th className="text-right">BF</th>
+                <th className="text-right">Width</th><th>Supplier</th><th>Location</th><th className="text-right">Age</th><th className="text-right">Available kg</th><th className="w-36">Take kg</th></tr></thead>
               <tbody>{l.matching.map((m) => { const p = picks[m.lot_id]; const other = p && p.layer_position !== String(l.position); return (
                 <tr key={m.lot_id} className={`border-b last:border-0 ${m.width_ok ? "" : "text-muted-foreground"}`}>
                   <td className="py-1.5"><input type="checkbox" className="size-4" checked={!!p} disabled={!!other} onChange={() => toggle(m, l)} aria-label={`Select ${m.reel}`} /></td>

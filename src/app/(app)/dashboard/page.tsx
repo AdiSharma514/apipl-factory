@@ -308,14 +308,14 @@ export default async function DashboardPage() {
             <ul className="grid gap-3 md:grid-cols-2">
               {(activity.data as { id: number; occurred_at: string; username: string | null; action: string; module: string; new_values: Record<string, unknown> | null; old_values: Record<string, unknown> | null }[]).map((a) => {
                 const v = a.new_values ?? a.old_values ?? {};
-                const label = String(v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.receipt_number ?? v.dispatch_number ?? v.loading_number ?? v.return_number ?? v.registration_number ?? v.location_code ?? v.transporter_name ?? v.job_number ?? v.order_number ?? v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
+                const label = String(v.customer_name ?? v.product_name ?? v.machine_name ?? v.material_name ?? v.supplier_name ?? v.employee_name ?? v.location_name ?? v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.receipt_number ?? v.dispatch_number ?? v.loading_number ?? v.return_number ?? v.registration_number ?? v.transporter_name ?? v.job_number ?? v.order_number ?? v.process_name ?? v.shift_name ?? v.name ?? v.email ?? v.key ?? v.target_email ?? "");
                 return (
                   <li key={a.id} className="flex gap-3 text-sm">
                     <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
                       <div className="truncate"><span className="font-medium">{a.username ?? "system"}</span>{" "}
                         <span className="text-muted-foreground">{a.action === "INSERT" ? "created" : a.action === "UPDATE" ? "updated" : a.action === "PASSWORD_RESET" ? "reset password for" : "deleted"}</span>{" "}
-                        <span>{a.module.replace(/_/g, " ")}</span> <span className="font-mono text-xs">{label}</span></div>
+                        <span>{a.module.replace(/_/g, " ")}</span> <span className="font-medium">{label}</span></div>
                       <div className="text-xs text-muted-foreground">{timeAgo(a.occurred_at)}</div>
                     </div>
                   </li>

@@ -117,7 +117,10 @@ select pt.fails('system process code cannot be edited', :OWN::uuid, $q$update pu
 select pt.fails('unit symbol cannot be edited', :OWN::uuid, $q$update public.units set code = 'KGS' where code = 'KG'$q$, 'cannot be changed');
 create function pt.try(q text) returns text language plpgsql as $f$ begin execute q; return 'succeeded'; exception when others then return sqlerrm; end $f$;
 select pt.check('supplier code cannot be edited, even by the database owner', pt.try($q$update public.suppliers set supplier_code = 'SUP-9999' where supplier_name = 'Ganga Kraft'$q$) like '%cannot be changed%');
-select pt.check('PO / job numbers cannot be edited, even by the database owner', pt.try($q$update public.production_jobs set job_number = 'X' where true$q$) like '%cannot be changed%' or not exists (select 1 from public.production_jobs));
+select pt.check('job numbers cannot be edited, even by the database owner (refused or kept)',
+  (pt.try($q$update public.production_jobs set job_number = 'X' where true$q$) like '%cannot be changed%' or not exists (select 1 from public.production_jobs where job_number = 'X')));
+select pt.check('PO numbers cannot be edited, even by the database owner', not exists (select 1 from public.purchase_orders)
+  or pt.try($q$update public.purchase_orders set po_number = 'X' where true$q$) like '%cannot be changed%');
 insert into public.document_counters (prefix, fiscal_year, last_value) values ('ZZZ', 'X', 0) on conflict do nothing;
 select pt.check('document number tables are protected', (select count(*) from pg_trigger where tgname like '%_protect_reference' and not tgisinternal) >= 35);
 

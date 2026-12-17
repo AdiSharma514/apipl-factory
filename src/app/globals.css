@@ -149,3 +149,16 @@
   main { padding: 0 !important; }
   .print-pl-0 { padding-left: 0 !important; }
 }
+
+/* One table look across the app (matches components/ui/table) for hand-built tables; utilities still win */
+@layer components {
+.data-table { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
+.data-table thead tr { background: color-mix(in srgb, var(--muted) 60%, transparent); border-bottom: 1px solid var(--border); }
+.data-table th { height: 2.5rem; padding: 0 0.75rem; text-align: left; vertical-align: middle; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; color: var(--muted-foreground); }
+.data-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+.data-table tbody tr { border-bottom: 1px solid var(--border); transition: background-color 120ms; }
+.data-table tbody tr:last-child { border-bottom: 0; }
+.data-table tbody tr:hover { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.data-table--compact td { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+}

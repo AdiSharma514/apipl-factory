@@ -92,11 +92,11 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1250px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="w-8 px-2 py-2">#</th><th className="font-medium">Material</th><th className="w-20 font-medium">GSM</th><th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th>
-            <th className="w-28 font-medium">Quantity</th><th className="w-28 font-medium">Rate ₹</th><th className="w-20 font-medium">Disc %</th><th className="w-20 font-medium">GST %</th>
-            <th className="w-28 text-right font-medium">Taxable</th><th className="w-28 text-right font-medium">Total</th><th className="w-10" /></tr></thead>
+        <table className="data-table min-w-[1250px] text-sm">
+          <thead><tr>
+            <th className="w-8 px-2">#</th><th>Material</th><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-24">Width mm</th>
+            <th className="w-28">Quantity</th><th className="w-28">Rate ₹</th><th className="w-20">Disc %</th><th className="w-20">GST %</th>
+            <th className="w-28 text-right">Taxable</th><th className="w-28 text-right">Total</th><th className="w-10" /></tr></thead>
           <tbody>
             {lines.map((l, i) => { const c = calc(l); return (
               <tr key={i} className="border-b align-top last:border-0">

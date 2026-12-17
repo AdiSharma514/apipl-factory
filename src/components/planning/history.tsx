@@ -10,9 +10,12 @@ function statusLabel(v: unknown) {
   return (jobStatusMeta as Record<string, { label: string }>)[s]?.label ?? (orderStatusMeta as Record<string, { label: string }>)[s]?.label ?? s;
 }
 
-function routeText(r: unknown) {
+type Names = Record<string, string>;
+const mn = (v: unknown, names: Names) => names[String(v ?? "")] ?? String(v ?? "");
+
+function routeText(r: unknown, names: Names) {
   if (!Array.isArray(r)) return "—";
-  return (r as RouteSnapshot[]).map((o) => o.process + (o.machine ? ` (${o.machine})` : "")).join(" → ") || "—";
+  return (r as RouteSnapshot[]).map((o) => o.process + (o.machine ? ` (${mn(o.machine, names)})` : "")).join(" → ") || "—";
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -30,7 +33,7 @@ function fmtVal(k: string, v: unknown) {
   return String(v);
 }
 
-function Detail({ row }: { row: ChangeLogRow }) {
+function Detail({ row, names }: { row: ChangeLogRow; names: Names }) {
   const o = (row.old_value ?? {}) as Record<string, unknown>;
   const n = (row.new_value ?? {}) as Record<string, unknown>;
   switch (row.change_type) {
@@ -41,19 +44,19 @@ function Detail({ row }: { row: ChangeLogRow }) {
       return (
         <div className="space-y-0.5">
           {Array.isArray(row.old_value) && row.old_value.length > 0 && (
-            <div className="text-muted-foreground line-through decoration-breakdown/50">{routeText(row.old_value)}</div>
+            <div className="text-muted-foreground line-through decoration-breakdown/50">{routeText(row.old_value, names)}</div>
           )}
-          <div>{routeText(row.new_value)}</div>
+          <div>{routeText(row.new_value, names)}</div>
         </div>
       );
     case "rescheduled":
       return <span>{fmtIst(o.start as string)} – {fmtIst(o.end as string)} → <b>{fmtIst(n.start as string)} – {fmtIst(n.end as string)}</b></span>;
     case "reassigned":
-      return <span>{String(o.machine)} ({fmtIst(o.start as string)}) → <b>{String(n.machine)}</b> ({fmtIst(n.start as string)})</span>;
+      return <span>{mn(o.machine, names)} ({fmtIst(o.start as string)}) → <b>{mn(n.machine, names)}</b> ({fmtIst(n.start as string)})</span>;
     case "assigned":
-      return <span>Op {String(n.operation)} → <b>{String(n.machine)}</b>, {fmtIst(n.start as string)} – {fmtIst(n.end as string)}{n.allow_overlap ? " (overlap allowed)" : ""}</span>;
+      return <span>Op {String(n.operation)} → <b>{mn(n.machine, names)}</b>, {fmtIst(n.start as string)} – {fmtIst(n.end as string)}{n.allow_overlap ? " (overlap allowed)" : ""}</span>;
     case "unassigned":
-      return <span>{String(o.machine)} · {fmtIst(o.start as string)} – {fmtIst(o.end as string)}</span>;
+      return <span>{mn(o.machine, names)} · {fmtIst(o.start as string)} – {fmtIst(o.end as string)}</span>;
     case "edited":
     case "priority": {
       const keys = Object.keys(FIELD_LABELS).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(n[k]) && (k in o || k in n));
@@ -75,7 +78,7 @@ function Detail({ row }: { row: ChangeLogRow }) {
   }
 }
 
-export function PlanningHistory({ rows, title = "Planning history" }: { rows: ChangeLogRow[]; title?: string }) {
+export function PlanningHistory({ rows, title = "Planning history", machineNames = {} }: { rows: ChangeLogRow[]; title?: string; machineNames?: Names }) {
   return (
     <Card>
       <CardHeader>
@@ -93,7 +96,7 @@ export function PlanningHistory({ rows, title = "Planning history" }: { rows: Ch
                   <span className="font-medium text-navy-900">{changeTypeLabel[r.change_type] ?? r.change_type}</span>
                   <span className="text-xs text-muted-foreground">{r.changed_by_name ?? "system"} · {formatDateTime(r.changed_at)}</span>
                 </div>
-                <div className="mt-0.5 text-sm"><Detail row={r} /></div>
+                <div className="mt-0.5 text-sm"><Detail row={r} names={machineNames} /></div>
                 {r.change_reason && <div className="mt-1 rounded bg-muted px-2 py-1 text-xs"><span className="font-medium">Reason:</span> {r.change_reason}</div>}
               </li>
             ))}

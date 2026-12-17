@@ -55,11 +55,11 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
         {po.is_overdue && <p className="mt-3 rounded-md bg-breakdown-bg px-3 py-1.5 text-sm text-breakdown">Delivery is overdue — {qty(po.pending_qty)} still pending.</p>}
       </Panel>
       <Panel title="Items" description="Received = accepted after quality inspection. Awaiting = received, inspection pending.">
-        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1150px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">#</th><th className="font-medium">Material</th><th className="font-medium">Spec</th>
-            <th className="text-right font-medium">Ordered</th><th className="text-right font-medium">Rate</th><th className="text-right font-medium">Disc</th><th className="text-right font-medium">GST</th>
-            <th className="text-right font-medium">Taxable</th><th className="text-right font-medium">Total</th><th className="text-right font-medium">Received</th>
-            <th className="text-right font-medium">Awaiting</th><th className="text-right font-medium">Rejected</th><th className="text-right font-medium">Pending</th><th /></tr></thead>
+        <div className="overflow-x-auto"><table className="data-table min-w-[1150px] text-sm">
+          <thead><tr><th>#</th><th>Material</th><th>Spec</th>
+            <th className="text-right">Ordered</th><th className="text-right">Rate</th><th className="text-right">Disc</th><th className="text-right">GST</th>
+            <th className="text-right">Taxable</th><th className="text-right">Total</th><th className="text-right">Received</th>
+            <th className="text-right">Awaiting</th><th className="text-right">Rejected</th><th className="text-right">Pending</th><th /></tr></thead>
           <tbody>{(items ?? []).map((i) => (
             <tr key={i.id} className="border-b last:border-0"><td className="py-1.5 text-xs text-muted-foreground">{i.line_no}</td>
               <td>{i.material_name}<div className="text-xs text-muted-foreground">{i.description !== i.material_name ? i.description : ""}{i.indent_number ? ` · ${i.indent_number}` : " · direct"}</div></td>
@@ -81,7 +81,7 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Deliveries (GRN)">
-          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">GRN</th><th className="font-medium">Date</th><th className="font-medium">Invoice</th><th className="font-medium">Status</th><th className="text-right font-medium">Received</th><th className="text-right font-medium">Accepted</th></tr></thead>
+          <table className="data-table text-sm"><thead><tr><th>GRN</th><th>Date</th><th>Invoice</th><th>Status</th><th className="text-right">Received</th><th className="text-right">Accepted</th></tr></thead>
             <tbody>{(grns ?? []).map((g) => (
               <tr key={g.id} className="border-b last:border-0"><td className="py-1.5"><Link className="text-primary hover:underline" href={`/purchase/grn/${g.id}`}>{g.grn_number}</Link></td>
                 <td>{istDate(g.grn_date)}</td><td className="text-xs">{g.invoice_number ?? "—"}</td><td><StatusPill meta={grnStatus} status={g.status} /></td>

@@ -56,6 +56,8 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
     { label: "Delivery date", value: formatDate(j.delivery_date) },
   ];
 
+  const { data: mlist } = await supabase.from("machines").select("machine_code, machine_name");
+  const machineNames: Record<string, string> = Object.fromEntries((mlist ?? []).map((m) => [m.machine_code, m.machine_name]));
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
@@ -134,14 +136,14 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
             <CardContent>
               <ol className="space-y-1 text-sm">
                 {j.original_route.map((r) => (
-                  <li key={r.seq} className="flex gap-2"><Badge variant="outline">{r.seq}</Badge> {r.process}{r.machine && <span className="text-muted-foreground">· {r.machine}</span>}</li>
+                  <li key={r.seq} className="flex gap-2"><Badge variant="outline">{r.seq}</Badge> {r.process}{r.machine && <span className="text-muted-foreground">· {machineNames[r.machine] ?? r.machine}</span>}</li>
                 ))}
               </ol>
             </CardContent>
           </Card>
         )}
         <Attachments entityType="production_job" entityId={j.id} items={(files ?? []) as AttachmentRow[]} canUpload={ctx.can("planning.manage")} />
-        <PlanningHistory rows={(history ?? []) as ChangeLogRow[]} title="Job history" />
+        <PlanningHistory rows={(history ?? []) as ChangeLogRow[]} title="Job history" machineNames={machineNames} />
       </div>
     </div>
   );

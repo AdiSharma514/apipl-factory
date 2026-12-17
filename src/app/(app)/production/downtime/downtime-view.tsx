@@ -48,7 +48,7 @@ export function DowntimeView({
   }, [shown]);
   const byMachine = useMemo(() => {
     const m = new Map<string, { n: number; min: number }>();
-    for (const r of shown) { const v = m.get(r.machine_code) ?? { n: 0, min: 0 }; v.n++; v.min += mins(r); m.set(r.machine_code, v); }
+    for (const r of shown) { const v = m.get(r.machine_name) ?? { n: 0, min: 0 }; v.n++; v.min += mins(r); m.set(r.machine_name, v); }
     return [...m.entries()].sort((a, b) => b[1].min - a[1].min);
   }, [shown]);
   const total = shown.reduce((s, r) => s + mins(r), 0);

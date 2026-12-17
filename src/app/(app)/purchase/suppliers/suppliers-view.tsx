@@ -63,10 +63,10 @@ export function SuppliersView({ rows, canManage }: { rows: R[]; canManage: boole
         {canManage && <Button onClick={() => setEdit({})}><Plus /> New supplier</Button>}
       </div>
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="px-3 py-2.5 font-medium">Supplier</th><th className="hidden font-medium md:table-cell">Contact person</th>
-            <th className="hidden font-medium md:table-cell">Payment terms</th><th className="text-right font-medium">Outstanding</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
+        <table className="data-table text-sm">
+          <thead><tr>
+            <th className="px-3">Supplier</th><th className="hidden md:table-cell">Contact person</th>
+            <th className="hidden md:table-cell">Payment terms</th><th className="text-right">Outstanding</th><th>Status</th><th className="px-3" /></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">

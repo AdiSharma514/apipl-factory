@@ -49,9 +49,9 @@ export default async function IndentPage({ params }: { params: Promise<{ id: str
           ["Decision", d.decided_at ? `${d.decided_by_name ?? ""} · ${istDateTime(d.decided_at)}` : null], ["Remarks", d.decision_remarks]]} />
       </Panel>
       <Panel title="Materials">
-        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[800px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">#</th><th className="font-medium">Material</th><th className="font-medium">Category</th><th className="font-medium">Spec</th>
-            <th className="text-right font-medium">Requested</th><th className="text-right font-medium">Ordered</th><th className="text-right font-medium">Pending</th><th className="font-medium">Preferred supplier</th></tr></thead>
+        <div className="overflow-x-auto"><table className="data-table min-w-[800px] text-sm">
+          <thead><tr><th>#</th><th>Material</th><th>Category</th><th>Spec</th>
+            <th className="text-right">Requested</th><th className="text-right">Ordered</th><th className="text-right">Pending</th><th>Preferred supplier</th></tr></thead>
           <tbody>{(items ?? []).map((i) => (
             <tr key={i.id} className="border-b last:border-0"><td className="py-1.5 text-xs text-muted-foreground">{i.line_no}</td>
               <td>{i.description}<div className="text-xs text-muted-foreground">{i.material_id ? i.category_name : "Not in material master yet"}</div></td><td className="text-xs">{i.category_name}</td>

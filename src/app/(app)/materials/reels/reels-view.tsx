@@ -55,11 +55,11 @@ export function ReelsView({ rows, initialMaterial, canHold, canApprove }: { rows
         <NativeSelect className="w-36" value={f.age} onChange={(e) => set("age", e.target.value)} aria-label="Age"><option value="">Any age</option><option value="30">Older than 30 days</option><option value="60">Older than 60 days</option><option value="90">Older than 90 days</option><option value="180">Older than 180 days</option></NativeSelect>
       </div>
       <p className="text-sm"><b>{tot.n}</b> reels · stock <b>{qty(tot.kg)} kg</b> · available <b>{qty(tot.avail)} kg</b>{showVal && <> · value <b>{inr(tot.val, 0)}</b></>}</p>
-      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
-        <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2.5 font-medium">Reel reference</th>
-          <th className="text-right font-medium">GSM</th><th className="text-right font-medium">BF</th><th className="text-right font-medium">Width</th>
-          <th className="hidden font-medium lg:table-cell">Supplier</th><th className="text-right font-medium">Original kg</th><th className="text-right font-medium">Balance kg</th>
-          <th className="font-medium">Status</th><th className="px-3" /></tr></thead>
+      <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table text-sm">
+        <thead><tr><th className="px-3">Reel reference</th>
+          <th className="text-right">GSM</th><th className="text-right">BF</th><th className="text-right">Width</th>
+          <th className="hidden lg:table-cell">Supplier</th><th className="text-right">Original kg</th><th className="text-right">Balance kg</th>
+          <th>Status</th><th className="px-3" /></tr></thead>
         <tbody>{list.map((r) => (
           <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
             <td className="px-3 py-2.5"><Link className="font-medium text-primary hover:underline" href={`/materials/reels/${r.id}`}>{String(r.lot_number)}</Link>

@@ -21,9 +21,9 @@ export function StockView({ tab, materials, lots, canRequest }: { tab: string; m
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2"><SearchInput value={q} onChange={setQ} />
           <NativeSelect value={cat} onChange={(e) => setCat(e.target.value)} className="w-52"><option value="">All categories</option>{cats.filter((c) => c !== "Kraft paper").map((c) => <option key={c}>{c}</option>)}</NativeSelect></div>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Lot reference</th><th className="font-medium">Material</th><th className="font-medium">Details</th><th className="font-medium">Batch</th>
-            <th className="font-medium">Supplier</th><th className="font-medium">Received</th><th className="font-medium">Location</th><th className="text-right font-medium">Available</th><th className="text-right font-medium">Reserved</th><th className="text-right font-medium">On floor</th></tr></thead>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[1000px] text-sm">
+          <thead><tr><th className="px-3">Lot reference</th><th>Material</th><th>Details</th><th>Batch</th>
+            <th>Supplier</th><th>Received</th><th>Location</th><th className="text-right">Available</th><th className="text-right">Reserved</th><th className="text-right">On floor</th></tr></thead>
           <tbody>{list.map((l) => {
             const attrs = Object.entries((l.attributes ?? {}) as Record<string, unknown>).filter(([, v]) => v !== "" && v !== null).map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`).join(" · ");
             return (
@@ -45,10 +45,10 @@ export function StockView({ tab, materials, lots, canRequest }: { tab: string; m
       <div className="flex flex-wrap items-center gap-2"><SearchInput value={q} onChange={setQ} />
         <NativeSelect value={cat} onChange={(e) => setCat(e.target.value)} className="w-52"><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</NativeSelect>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={low} onChange={(e) => setLow(e.target.checked)} /> Below minimum only</label></div>
-      <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 [&_td]:pr-3 [&_th]:pr-3 min-w-[1100px] text-sm">
-        <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Material</th><th className="font-medium">Category</th><th className="font-medium">Spec</th>
-          <th className="text-right font-medium">Available</th><th className="text-right font-medium">Reserved</th><th className="text-right font-medium">On hold / QC</th><th className="text-right font-medium">Issued (floor)</th>
-          <th className="text-right font-medium">Minimum</th><th className="text-right font-medium">Reels / lots</th><th className="px-3" /></tr></thead>
+      <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[1100px] text-sm">
+        <thead><tr><th className="px-3">Material</th><th>Category</th><th>Spec</th>
+          <th className="text-right">Available</th><th className="text-right">Reserved</th><th className="text-right">On hold / QC</th><th className="text-right">Issued (floor)</th>
+          <th className="text-right">Minimum</th><th className="text-right">Reels / lots</th><th className="px-3" /></tr></thead>
         <tbody>{list.map((m) => {
           const held = Number(m.store_stock) - Number(m.available_stock);
           const spec = [m.gsm && `${Number(m.gsm)} GSM`, m.bf && `${Number(m.bf)} BF`, ...Object.entries((m.attributes ?? {}) as Record<string, unknown>).filter(([, v]) => v).map(([, v]) => String(v))].filter(Boolean).join(" · ");
