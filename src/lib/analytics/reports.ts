@@ -2,13 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyticsQs, type AFilters, type FilterKey } from "./filters";
 import { analytics } from "./queries";
+import { buildPurchaseReport, purchaseReports } from "@/lib/purchase/reports";
 import {
   downtimeCategoryLabels, downtimeKindLabels, layerNames, materialCategoryLabels,
   type AlertRow, type BottleneckRow, type CustomerRow, type DowntimeEvent, type FactRow, type FulfilmentRow, type JobProgressRow, type MachinePerfRow,
   type MaterialUsageRow, type PaperRow, type SummaryRow, type TripRow,
 } from "./meta";
 
-/** The 18 management reports. Same database functions as the analytics screens, so the numbers match. */
+/** Management reports (18 analytics + 15 purchase / inventory). Same database functions as the analytics screens, so the numbers match. */
 export type MgmtCol = { key: string; label: string; type: "text" | "number" | "percent" | "hours" | "date" | "datetime" | "inr" | "minutes"; link?: string; decimals?: number };
 export interface MgmtReport { id: string; title: string; columns: MgmtCol[]; rows: Record<string, string | number | boolean | null>[]; totals?: Record<string, string | number | null>; note?: string }
 
@@ -32,6 +33,8 @@ export const mgmtReports: { id: string; label: string; description: string; any:
   { id: "customer_performance", label: "Customer performance", description: "Orders, production, dispatch, lead time, on-time % and rejection per customer.", any: ["analytics.orders", "analytics.dispatch", "analytics.control_tower"], filters: ["customer", "product"] },
   { id: "bottleneck", label: "Production bottleneck", description: "WIP, waiting, processing time, availability and delays per process.", any: PROD, filters: ["process", "customer", "product", "job"] },
   { id: "exceptions", label: "Management exceptions", description: "Alerts raised in the period with status, owner and resolution.", any: ["alerts.view"], filters: [] },
+  // Phase 6: purchase & raw material inventory
+  ...purchaseReports.map(({ group: _g, ...r }) => r),
 ];
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -41,6 +44,7 @@ const dayQs = (f: AFilters, from: string, to: string, extra: Record<string, stri
 
 export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: AFilters): Promise<MgmtReport> {
   const meta = mgmtReports.find((r) => r.id === id)!;
+  if (purchaseReports.some((r) => r.id === id)) return buildPurchaseReport(supabase, id, f);
   const only = meta.filters;
   switch (id) {
     case "daily_production": {

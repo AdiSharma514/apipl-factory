@@ -13,7 +13,7 @@ import { MgmtReportsView } from "./mgmt-reports-view";
 
 export const metadata: Metadata = { title: "Reports" };
 const filterLabels: Record<FilterKey, string> = { machine: "Machine", process: "Process", shift: "Shift", customer: "Customer", product: "Product", job: "Job",
-  vehicle: "Vehicle", transporter: "Transporter", category: "Category", material: "Material" };
+  vehicle: "Vehicle", transporter: "Transporter", category: "Category", material: "Material", supplier: "Supplier" };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const ctx = await requireAny(["reports.view", ...new Set(mgmtReports.flatMap((r) => r.any))]);
@@ -25,13 +25,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (sp.report || !legacy) {
     const meta = allowed.find((r) => r.id === sp.report) ?? allowed[0];
     const f = parseAnalytics(sp, "this_month");
-    const [report, opts] = await Promise.all([
+    const needs = new Set(meta.filters);
+    const [report, opts, mats, sups] = await Promise.all([
       buildMgmtReport(supabase, meta.id, f),
       loadFilterOptions(supabase, ["machines", "processes", "shifts", "customers", "products", "jobs", "vehicles", "transporters"]),
+      needs.has("material") ? supabase.from("materials").select("id, material_code, material_name").order("material_code") : Promise.resolve({ data: [] }),
+      needs.has("supplier") ? supabase.from("suppliers").select("id, supplier_name").order("supplier_name") : Promise.resolve({ data: [] }),
     ]);
     const optionsFor: Record<FilterKey, { value: string; label: string }[]> = {
       machine: opts.machines, process: opts.processes, shift: opts.shifts, customer: opts.customers, product: opts.products, job: opts.jobs,
-      vehicle: opts.vehicles, transporter: opts.transporters, category: Object.entries(materialCategoryLabels).map(([value, label]) => ({ value, label })), material: [],
+      vehicle: opts.vehicles, transporter: opts.transporters, category: Object.entries(materialCategoryLabels).map(([value, label]) => ({ value, label })),
+      material: ((mats.data ?? []) as { id: string; material_code: string; material_name: string }[]).map((m) => ({ value: m.id, label: `${m.material_code} — ${m.material_name}` })),
+      supplier: ((sups.data ?? []) as { id: string; supplier_name: string }[]).map((x) => ({ value: x.id, label: x.supplier_name })),
     };
     return (
       <div className="mx-auto max-w-[1700px]">

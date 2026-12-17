@@ -1216,7 +1216,7 @@ select g.*, s.supplier_name, s.supplier_code, po.po_number,
  where app_private.can_view_purchase() and public.can_access_plant(g.plant_id);
 
 create view public.v_grn_items as
-select gi.*, g.grn_number, g.status as grn_status, g.plant_id, m.material_code, m.material_name, mc.is_paper, u.code as unit_code, pi.quantity as po_quantity,
+select gi.*, g.grn_number, g.status as grn_status, g.grn_date, g.supplier_id, g.plant_id, m.material_code, m.material_name, mc.is_paper, u.code as unit_code, pi.quantity as po_quantity,
        pi.gsm as po_gsm, pi.bf as po_bf, pi.reel_width_mm as po_reel_width_mm, loc.location_code
   from public.grn_items gi join public.goods_receipts g on g.id = gi.grn_id join public.materials m on m.id = gi.material_id
   join public.material_categories mc on mc.id = m.category_id left join public.units u on u.id = gi.unit_id

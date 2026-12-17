@@ -20,6 +20,8 @@ const lookups: Record<string, { table: string; label: (r: Record<string, unknown
   job: { table: "production_jobs", label: (r) => String(r.job_number), title: "Job" },
   vehicle: { table: "vehicles", label: (r) => String(r.registration_number), title: "Vehicle" },
   transporter: { table: "transporters", label: (r) => String(r.transporter_name), title: "Transporter" },
+  material: { table: "materials", label: (r) => `${r.material_code} — ${r.material_name}`, title: "Material" },
+  supplier: { table: "suppliers", label: (r) => String(r.supplier_name), title: "Supplier" },
 };
 
 async function describe(supabase: SupabaseClient, f: AFilters) {
