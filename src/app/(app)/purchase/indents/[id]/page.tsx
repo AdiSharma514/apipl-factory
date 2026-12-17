@@ -54,7 +54,7 @@ export default async function IndentPage({ params }: { params: Promise<{ id: str
             <th className="text-right font-medium">Requested</th><th className="text-right font-medium">Ordered</th><th className="text-right font-medium">Pending</th><th className="font-medium">Preferred supplier</th></tr></thead>
           <tbody>{(items ?? []).map((i) => (
             <tr key={i.id} className="border-b last:border-0"><td className="py-1.5 text-xs text-muted-foreground">{i.line_no}</td>
-              <td>{i.description}<div className="text-xs text-muted-foreground">{i.material_code ?? "Not in material master"}</div></td><td className="text-xs">{i.category_name}</td>
+              <td>{i.description}<div className="text-xs text-muted-foreground">{i.material_id ? i.category_name : "Not in material master yet"}</div></td><td className="text-xs">{i.category_name}</td>
               <td className="text-xs">{paperSpec(i, "reel_width_mm")}</td><td className="text-right tabular-nums">{qty(i.quantity, i.unit_code)}</td>
               <td className="text-right tabular-nums">{qty(i.ordered_qty)}</td><td className="text-right font-medium tabular-nums">{qty(i.pending_qty)}</td>
               <td className="text-xs">{i.preferred_supplier_name ?? ""}</td></tr>))}</tbody></table></div>

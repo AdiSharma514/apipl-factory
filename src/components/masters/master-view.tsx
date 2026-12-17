@@ -235,10 +235,10 @@ export function MasterView({
             <>
               <DialogHeader>
                 <DialogTitle className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">{String(viewing[config.codeField] ?? "")}</span>
+                  <span>{String(viewing[config.nameField] ?? "")}</span>
                   <ActiveBadge active={viewing.is_active} />
                 </DialogTitle>
-                <DialogDescription>{String(viewing[config.nameField] ?? "")}</DialogDescription>
+                <DialogDescription>{config.singular} details</DialogDescription>
               </DialogHeader>
               <DialogBody>
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -294,7 +294,7 @@ export function MasterView({
           <DialogHeader>
             <DialogTitle>Deactivate {config.singular.toLowerCase()}?</DialogTitle>
             <DialogDescription>
-              {String(confirming?.[config.codeField] ?? "")} will be hidden from selection lists. Its history stays intact and you can reactivate it at any time.
+              {String(confirming?.[config.nameField] ?? "")} will be hidden from selection lists. Its history stays intact and you can reactivate it at any time.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

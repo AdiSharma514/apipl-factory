@@ -11,7 +11,7 @@ import type { LedgerRow } from "@/lib/fg/types";
 import { qty } from "@/lib/production/meta";
 import { fmtIst } from "@/lib/planning/time";
 
-export function LedgerView({ rows, from, to, lot }: { rows: LedgerRow[]; from: string; to: string; lot: string | null }) {
+export function LedgerView({ rows, from, to, lot, locNames = {} }: { rows: LedgerRow[]; from: string; to: string; lot: string | null ; locNames?: Record<string, string> }) {
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState("");
@@ -37,13 +37,12 @@ export function LedgerView({ rows, from, to, lot }: { rows: LedgerRow[]; from: s
       <DataTable rows={shown} rowKey={(r) => String(r.id)} pageSize={100} emptyTitle="No stock movements"
         columns={[
           { id: "d", header: "When", cell: (r) => <span className="whitespace-nowrap text-xs">{fmtIst(r.transaction_date)}</span>, sortValue: (r) => r.id },
-          { id: "n", header: "Transaction", cell: (r) => <span className="font-mono text-xs">{r.transaction_number}</span> },
           { id: "t", header: "Type", cell: (r) => txnTypeLabel[r.transaction_type] ?? r.transaction_type },
           { id: "s", header: "Status", cell: (r) => <Badge variant={stockStatusMeta[r.stock_status].variant}>{stockStatusMeta[r.stock_status].label}</Badge> },
           { id: "q", header: "Qty", align: "right", cell: (r) => <b className={Number(r.quantity) < 0 ? "text-breakdown" : "text-running"}>{Number(r.quantity) > 0 ? "+" : ""}{qty(r.quantity)}</b> },
           { id: "lot", header: "Lot · job", cell: (r) => <span className="font-mono text-xs">{r.receipt_number}<br />{r.job_number}</span> },
           { id: "c", header: "Customer · product", cell: (r) => <div className="text-xs"><div className="text-sm">{r.customer_name}</div>{r.product_name}</div>, hideOnMobile: true },
-          { id: "l", header: "Location", cell: (r) => <span className="font-mono text-xs">{r.location_code}</span>, hideOnMobile: true },
+          { id: "l", header: "Location", cell: (r) => <span className="text-xs">{locNames[r.location_code] ?? r.location_code}</span>, hideOnMobile: true },
           { id: "ref", header: "Dispatch / vehicle", cell: (r) => <span className="text-xs">{[r.dispatch_number, r.vehicle_number, r.return_number].filter(Boolean).join(" · ") || "—"}</span>, hideOnMobile: true },
           { id: "by", header: "By", cell: (r) => <span className="text-xs">{r.created_by_name}{r.remarks ? <span className="block text-muted-foreground">{r.remarks}</span> : null}</span>, hideOnMobile: true },
         ]} />

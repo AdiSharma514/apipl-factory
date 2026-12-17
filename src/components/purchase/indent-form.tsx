@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
+import { materialOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { saveIndent } from "@/app/(app)/purchase/actions";
 import { todayIst } from "@/lib/purchase/meta";
@@ -42,6 +44,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
     }
     return n;
   }));
+  const categoryName = (id: string) => categories.find((c) => c.value === id)?.label;
   const isPaper = (l: Line) => materials.find((m) => m.id === l.material_id)?.is_paper ?? categories.find((c) => c.value === l.category_id)?.is_paper ?? false;
 
   function save() {
@@ -67,8 +70,8 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
         <div><Label>Required by</Label><Input aria-label="Required by" type="date" value={h.required_date} min={h.indent_date} onChange={(e) => setH({ ...h, required_date: e.target.value })} /></div>
         <div><Label>Priority</Label><NativeSelect aria-label="Priority" value={h.priority} onChange={(e) => setH({ ...h, priority: e.target.value })}>
           <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></NativeSelect></div>
-        <div><Label>For job (optional)</Label><NativeSelect aria-label="For job (optional)" value={h.production_job_id} onChange={(e) => setH({ ...h, production_job_id: e.target.value })}>
-          <option value="">—</option>{jobs.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}</NativeSelect></div>
+        <div><Label>For job (optional)</Label><SearchSelect aria-label="For job (optional)" value={h.production_job_id} onChange={(val) => setH({ ...h, production_job_id: val })} allowClear placeholder="—"
+          searchPlaceholder="Search job, customer…" options={jobs} /></div>
         <div className="sm:col-span-2 lg:col-span-4"><Label>Reason</Label><Textarea aria-label="Reason" rows={2} value={h.reason} onChange={(e) => setH({ ...h, reason: e.target.value })} placeholder="Why is this needed?" /></div>
       </div>
 
@@ -83,8 +86,8 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
               <tr key={i} className="border-b align-top last:border-0">
                 <td className="px-2 py-2 text-xs text-muted-foreground">{i + 1}</td>
                 <td className="py-1.5 pr-2">
-                  <NativeSelect value={l.material_id} onChange={(e) => set(i, "material_id", e.target.value)} aria-label="Material">
-                    <option value="">— new / unlisted material —</option>{materials.map((m) => <option key={m.id} value={m.id}>{m.code} — {m.name}</option>)}</NativeSelect>
+                  <SearchSelect value={l.material_id} onChange={(val) => set(i, "material_id", val)} aria-label="Material" allowClear placeholder="— new / unlisted material —"
+                    searchPlaceholder="Search name, GSM, BF…" options={materials.map((m) => materialOption({ id: m.id, material_name: m.name, material_code: m.code, gsm: m.gsm, bf: m.bf, category_name: categoryName(m.category_id) }))} />
                   {!l.material_id && <NativeSelect className="mt-1" value={l.category_id} onChange={(e) => set(i, "category_id", e.target.value)} aria-label="Category">
                     <option value="">Category…</option>{categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</NativeSelect>}
                 </td>
@@ -94,7 +97,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.reel_width_mm} onChange={(e) => set(i, "reel_width_mm", e.target.value)} /></td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} aria-label="Quantity" /></td>
                 <td className="py-1.5 pr-2"><NativeSelect value={l.unit_id} onChange={(e) => set(i, "unit_id", e.target.value)}><option value="">Default</option>{units.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</NativeSelect></td>
-                <td className="py-1.5 pr-2"><NativeSelect value={l.preferred_supplier_id} onChange={(e) => set(i, "preferred_supplier_id", e.target.value)}><option value="">—</option>{suppliers.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</NativeSelect></td>
+                <td className="py-1.5 pr-2"><SearchSelect aria-label="Preferred supplier" value={l.preferred_supplier_id} onChange={(val) => set(i, "preferred_supplier_id", val)} allowClear placeholder="—" options={suppliers} /></td>
                 <td className="py-1.5"><Button size="icon" variant="ghost" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 /></Button></td>
               </tr>
             ))}

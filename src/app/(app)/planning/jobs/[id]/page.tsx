@@ -61,7 +61,7 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
       <PageHeader
         eyebrow="Production Job"
         title={j.job_number}
-        description={`${j.customer_name} · ${j.product_code} — ${spec.description ?? j.product_name}`}
+        description={`${j.customer_name} · ${spec.description ?? j.product_name}`}
         actions={
           <JobActions
             job={{ id: j.id, job_number: j.job_number, status: j.status, status_before_hold: j.status_before_hold, priority: j.priority, planned_quantity: Number(j.planned_quantity),
@@ -117,7 +117,7 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
           <CardHeader><CardTitle>Specification snapshot</CardTitle></CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-              <Field label="Product">{String(spec.product_code ?? j.product_code)} — {String(spec.product_name ?? j.product_name)}</Field>
+              <Field label="Product">{String(spec.product_name ?? j.product_name)}</Field>
               <Field label="Description">{spec.description as string}</Field>
               <Field label="Box dimensions">{[spec.length, spec.width, spec.height].filter((x) => x != null).map((x) => formatNumber(x as number)).join(" × ")} {spec.dimension_unit as string}</Field>
               <Field label="Ply">{spec.ply ? `${spec.ply} Ply` : null}</Field>

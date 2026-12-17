@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, istDayStart, todayIst } from "@/lib/planning/time";
 import type { LedgerRow } from "@/lib/fg/types";
 import { LedgerView } from "./ledger-view";
+import { loadLocationNames } from "@/lib/fg/queries";
 
 export const metadata: Metadata = { title: "Stock Ledger" };
 const ymd = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -23,7 +24,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
     <div className="mx-auto max-w-[1700px]">
       <PageHeader eyebrow="Finished goods" title="Stock ledger"
         description="Every stock movement. A movement shows as two lines (out of one status, into another) with the same transaction number; the ledger is the only source of stock figures." />
-      <LedgerView rows={(data ?? []) as LedgerRow[]} from={from} to={to} lot={sp.lot ?? null} />
+      <LedgerView rows={(data ?? []) as LedgerRow[]} from={from} to={to} lot={sp.lot ?? null} locNames={await loadLocationNames(supabase)} />
     </div>
   );
 }

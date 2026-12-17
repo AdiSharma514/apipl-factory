@@ -19,8 +19,8 @@ import { qty } from "@/lib/production/meta";
 import { newRequestId, safeCall } from "@/lib/production/request";
 import { fmtIst, todayIst } from "@/lib/planning/time";
 
-export function ReturnsView({ returns, items, sessions, plans, perms }: {
-  returns: ReturnRow[]; items: ReturnItemRow[]; sessions: LoadingSessionRow[]; plans: PlanItemRow[]; perms: { receive: boolean; inspect: boolean };
+export function ReturnsView({ returns, items, sessions, plans, perms, locNames = {} }: {
+  returns: ReturnRow[]; items: ReturnItemRow[]; sessions: LoadingSessionRow[]; plans: PlanItemRow[]; perms: { receive: boolean; inspect: boolean }; locNames?: Record<string, string>;
 }) {
   const [receive, setReceive] = useState(false);
   const [inspect, setInspect] = useState<ReturnItemRow | null>(null);
@@ -34,7 +34,7 @@ export function ReturnsView({ returns, items, sessions, plans, perms }: {
           <CardContent className="space-y-2">
             {pending.map((i) => (
               <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                <span><b className="font-mono">{i.return_number}</b> · {i.product_name} · lot {i.receipt_number} ({i.job_number}) @ {i.location_code} — <b>{qty(i.pending_inspection)}</b> to inspect</span>
+                <span><b className="font-mono">{i.return_number}</b> · {i.product_name} · lot {i.receipt_number} ({i.job_number}) @ {locNames[i.location_code] ?? i.location_code} — <b>{qty(i.pending_inspection)}</b> to inspect</span>
                 {perms.inspect && <Button size="sm" onClick={() => setInspect(i)}><Search /> Inspect</Button>}
               </div>
             ))}
@@ -47,7 +47,6 @@ export function ReturnsView({ returns, items, sessions, plans, perms }: {
           { id: "type", header: "Type", cell: (r) => <Badge variant={r.return_type === "dispatch_reversal" ? "breakdown" : "pending"}>{r.return_type === "dispatch_reversal" ? "Dispatch reversal" : "Customer return"}</Badge> },
           { id: "d", header: "Date", cell: (r) => r.return_date },
           { id: "c", header: "Customer · vehicle", cell: (r) => <div>{r.customer_name}<div className="font-mono text-xs text-muted-foreground">{r.vehicle_number} · {r.loading_number}</div></div> },
-          { id: "ref", header: "Original dispatch txn", cell: (r) => <span className="font-mono text-xs">{r.original_transaction_number ?? "—"}</span>, hideOnMobile: true },
           { id: "q", header: "Returned", align: "right", cell: (r) => <b>{qty(r.quantity)}</b> },
           { id: "g", header: "Good", align: "right", cell: (r) => <span className="text-running">{qty(r.good_quantity)}</span> },
           { id: "x", header: "Damaged", align: "right", cell: (r) => <span className="text-breakdown">{qty(r.damaged_quantity)}</span> },

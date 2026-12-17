@@ -32,9 +32,9 @@ export default async function NewIssuePage({ searchParams }: { searchParams: Pro
   const [req, { data: job }, { data: ops }, { data: cons }, { data: machines }] = await Promise.all([
     supabase.rpc("job_material_requirement", { p_job_id: sp.job }),
     supabase.from("v_production_jobs").select("id, job_number, customer_name, product_name, planned_quantity, status").eq("id", sp.job).maybeSingle(),
-    supabase.from("v_job_operations").select("id, operation_sequence, process_name, machine_id, machine_code").eq("production_job_id", sp.job).order("operation_sequence"),
+    supabase.from("v_job_operations").select("id, operation_sequence, process_name, machine_id, machine_name").eq("production_job_id", sp.job).order("operation_sequence"),
     supabase.from("v_material_lots").select("id, lot_number, material_code, material_name, category_name, batch_number, attributes, available, unit_code, location_code, received_date").eq("is_paper", false).gt("available", 0).order("received_date"),
-    supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_code"),
+    supabase.from("machines").select("id, machine_name").eq("is_active", true).order("machine_name"),
   ]);
   if (req.error || !job) return <p className="p-6 text-sm">{req.error?.message ?? "Job not found."}</p>;
   return (
@@ -43,9 +43,9 @@ export default async function NewIssuePage({ searchParams }: { searchParams: Pro
         description={`${job.product_name} · ${Number(job.planned_quantity).toLocaleString("en-IN")} pcs · ${String(job.status).replace(/_/g, " ")}. Reserve reels to keep them for this job (stock is not reduced); issue to hand them over (stock is reduced).`}
         actions={<Link href="/materials/issues/new" className="text-sm text-primary hover:underline">Other job</Link>} />
       <IssueWorkbench jobId={job.id} req={req.data as never}
-        operations={(ops ?? []).map((o) => ({ value: o.id, label: `${o.operation_sequence}. ${o.process_name}${o.machine_code ? ` (${o.machine_code})` : ""}`, machine_id: o.machine_id as string | null }))}
-        machines={(machines ?? []).map((m) => ({ value: m.id, label: `${m.machine_code} — ${m.machine_name}` }))}
-        consumables={(cons ?? []).map((c) => ({ id: c.id, label: `${c.lot_number} · ${c.material_code} ${c.material_name}${c.batch_number ? ` · batch ${c.batch_number}` : ""}`, available: Number(c.available), unit: c.unit_code ?? "" }))} />
+        operations={(ops ?? []).map((o) => ({ value: o.id, label: `${o.operation_sequence}. ${o.process_name}${o.machine_name ? ` (${o.machine_name})` : ""}`, machine_id: o.machine_id as string | null }))}
+        machines={(machines ?? []).map((m) => ({ value: m.id, label: m.machine_name }))}
+        consumables={(cons ?? []).map((c) => ({ id: c.id, label: `${c.material_name} · ${c.lot_number}${c.batch_number ? ` · batch ${c.batch_number}` : ""}`, available: Number(c.available), unit: c.unit_code ?? "" }))} />
     </div>
   );
 }

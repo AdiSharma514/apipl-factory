@@ -64,7 +64,7 @@ export function CalendarView({
 
   const rows =
     group === "machine"
-      ? machines.filter((m) => !machineFilter || m.id === machineFilter).map((m) => ({ id: m.id, title: m.machine_code, subtitle: m.machine_name, items: filtered.filter((s) => s.machine_id === m.id) }))
+      ? machines.filter((m) => !machineFilter || m.id === machineFilter).map((m) => ({ id: m.id, title: m.machine_name, subtitle: m.department ?? "", items: filtered.filter((s) => s.machine_id === m.id) }))
       : customers.filter((c) => !customerFilter || c.value === customerFilter).map((c) => ({ id: c.value, title: c.label, subtitle: "", items: filtered.filter((s) => s.customer_id === c.value) }));
 
   const dayList = Array.from({ length: view === "month" ? days : view === "week" ? 7 : 1 }, (_, i) => addDays(from, i));
@@ -127,7 +127,7 @@ export function CalendarView({
           {s.sequence_issue && <span className="ml-auto text-pending" title="Starts before an earlier route step">⚠</span>}
           {s.priority === "urgent" && <span className="ml-auto text-breakdown">!</span>}
         </span>
-        <span className="truncate">{showMachine ? `${s.machine_code} · ` : ""}{s.process_name}{group === "machine" ? ` · ${s.customer_name}` : ""}</span>
+        <span className="truncate">{showMachine ? `${s.machine_name ?? s.machine_code} · ` : ""}{s.process_name}{group === "machine" ? ` · ${s.customer_name}` : ""}</span>
         {showTime && <span className="text-muted-foreground tabular-nums">{fmtIst(s.scheduled_start_at, { hour: "2-digit", minute: "2-digit", hour12: false })}–{fmtIst(s.scheduled_end_at, { hour: "2-digit", minute: "2-digit", hour12: false })}</span>}
       </button>
     );
@@ -165,7 +165,7 @@ export function CalendarView({
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <FilterSelect label="Machine" value={machineFilter} onChange={setMachineFilter} options={machines.map((m) => ({ value: m.id, label: `${m.machine_code} — ${m.machine_name}` }))} />
+          <FilterSelect label="Machine" value={machineFilter} onChange={setMachineFilter} options={machines.map((m) => ({ value: m.id, label: m.machine_name }))} />
           <FilterSelect label="Customer" value={customerFilter} onChange={setCustomerFilter} options={customers} />
           <FilterSelect label="Priority" value={priorityFilter} onChange={setPriorityFilter} options={Object.entries(priorityMeta).map(([value, m]) => ({ value, label: m.label }))} />
         </div>

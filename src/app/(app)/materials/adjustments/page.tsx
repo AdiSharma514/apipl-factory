@@ -24,7 +24,7 @@ export default async function AdjustmentsPage() {
         <tbody>{(data ?? []).map((a) => (
           <tr key={a.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{a.adjustment_number}</td>
             <td className="text-xs">{istDateTime(a.requested_at)}<div className="text-muted-foreground">{a.requested_by_name}</div></td>
-            <td><Link className="text-primary hover:underline" href={`/materials/reels/${a.lot_id}`}>{a.lot_number}</Link><div className="text-xs text-muted-foreground">{a.material_code}</div></td>
+            <td><Link className="text-primary hover:underline" href={`/materials/reels/${a.lot_id}`}>{a.lot_number}</Link><div className="text-xs text-muted-foreground">{a.material_name}</div></td>
             <td className={`text-right font-medium tabular-nums ${Number(a.quantity) < 0 ? "text-breakdown" : "text-running"}`}>{Number(a.quantity) > 0 ? "+" : ""}{qty(a.quantity, a.unit_code)}</td>
             <td className="max-w-[300px] text-xs">{a.reason}</td><td><StatusPill meta={adjustmentStatus} status={a.status} /></td>
             <td className="text-xs">{a.decided_at ? `${a.decided_by_name ?? ""} · ${istDateTime(a.decided_at)}` : ""}{a.decision_remarks ? <div className="text-muted-foreground">{a.decision_remarks}</div> : null}</td>

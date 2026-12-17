@@ -31,11 +31,11 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
         actions={ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent
           description={`Stock now ${qty(r.stock_balance, r.unit_code)}. The adjustment is posted only after approval.`} success="Adjustment sent for approval"
           fields={[{ name: "quantity", label: "Adjustment (+ found / − short)", type: "number", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />} />
-      <Panel title={`${r.material_code} — ${r.material_name}`} actions={<StatusPill meta={reelStatus} status={r.status} />}>
+      <Panel title={r.material_name} actions={<StatusPill meta={reelStatus} status={r.status} />}>
         <Facts items={[["Mill reel no", r.supplier_reel_number], ["GSM", r.gsm ? Number(r.gsm) : null], ["BF", r.bf ? Number(r.bf) : null], ["Width", r.reel_size_mm ? `${Number(r.reel_size_mm)} mm` : null],
           ["Layer", r.paper_layer], ["Batch", r.batch_number], ...attrs.map(([k, v]) => [k.replace(/_/g, " "), String(v)] as [string, string]),
           ["Supplier", r.supplier_name], ["GRN", r.grn_id ? <Link key="g" className="text-primary hover:underline" href={`/purchase/grn/${r.grn_id}`}>{r.grn_number}</Link> : r.remarks],
-          ["Invoice", r.invoice_number], ["Received", istDate(r.received_date)], ["Age", `${r.age_days} days`], ["Location", r.location_code ? `${r.location_code} — ${r.location_name}` : null],
+          ["Invoice", r.invoice_number], ["Received", istDate(r.received_date)], ["Age", `${r.age_days} days`], ["Location", r.location_name],
           ["Gross / core", r.gross_weight ? `${qty(r.gross_weight)} / ${qty(r.core_weight)} kg` : null], ["Purchase rate", r.rate !== null ? inr(r.rate) : null], ["Hold / rejection", r.hold_reason]]} />
       </Panel>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-6">

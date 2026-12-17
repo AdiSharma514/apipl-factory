@@ -59,7 +59,7 @@ export default async function MachinesAnalyticsPage({ searchParams }: { searchPa
                   {list.map((r) => (
                     <tr key={r.machine_id} className="border-b last:border-0 align-top">
                       <td className="py-2 pr-3">
-                        <div className="font-medium">{r.machine_code}</div><div className="text-xs text-muted-foreground">{r.machine_name}</div>
+                        <div className="font-medium">{r.machine_name}</div>
                         <div className="mt-1 text-[11px] text-muted-foreground">
                           Planned {h(r.planned_minutes)} h · waiting {h(r.waiting_minutes)} · changeover {h(r.changeover_minutes)} · stopped {h(r.stopped_minutes)} · maint. {h(r.maintenance_minutes)} · no job {h(r.no_work_minutes)}
                         </div>

@@ -177,7 +177,7 @@ export default async function ControlTowerPage({ searchParams }: { searchParams:
                       <tbody>
                         {machines.slice(0, 8).map((r) => (
                           <tr key={r.machine_id} className="border-t">
-                            <td className="py-1.5 pr-2"><Link href={`/analytics/machines?${analyticsQs(f, { machine: r.machine_id })}`} className="font-medium hover:underline">{r.machine_code}</Link><div className="text-xs text-muted-foreground">{r.process_name ?? "—"}</div></td>
+                            <td className="py-1.5 pr-2"><Link href={`/analytics/machines?${analyticsQs(f, { machine: r.machine_id })}`} className="font-medium hover:underline">{r.machine_name ?? r.machine_code}</Link><div className="text-xs text-muted-foreground">{r.process_name ?? "—"}</div></td>
                             <td className="px-2"><Meter value={r.availability_pct} target={r.target_availability_pct} label="Availability" /></td>
                             <td className="px-2"><Meter value={r.quality_pct} target={r.target_quality_pct} label="Quality" /></td>
                             <td className="px-2">{r.oee_pct === null ? <span className="text-xs text-muted-foreground" title={r.oee_note ?? ""}>Insufficient data</span> : <Meter value={r.oee_pct} target={r.target_oee_pct} label="OEE" />}</td>
@@ -285,7 +285,7 @@ export default async function ControlTowerPage({ searchParams }: { searchParams:
                   : <HBars rows={[...matByCat.entries()].map(([k, v]) => ({ label: k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), value: v.c + v.w, sub: `${v.u} · ${fmtQty(v.w)} wasted` }))} />}
                 {(matLow as { material_code: string; material_name: string; store_stock: number; reorder_level: number; unit_code: string }[]).length > 0 && (
                   <div className="mt-3 rounded-md bg-pending-bg px-3 py-2 text-xs text-pending">
-                    Below reorder: {(matLow as { material_code: string; store_stock: number; unit_code: string }[]).map((x) => `${x.material_code} (${fmtQty(x.store_stock)} ${x.unit_code ?? ""})`).join(", ")}
+                    Below reorder: {(matLow as { material_name: string; store_stock: number; unit_code: string }[]).map((x) => `${x.material_name} (${fmtQty(x.store_stock)} ${x.unit_code ?? ""})`).join(", ")}
                   </div>
                 )}
               </Panel>

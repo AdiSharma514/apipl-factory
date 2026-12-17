@@ -36,14 +36,14 @@ export default async function NewGrnPage({ searchParams }: { searchParams: Promi
   ]);
   if (!po) return <p className="p-6 text-sm">Purchase order not found.</p>;
   if (!["approved", "partially_received"].includes(po.status)) return <p className="p-6 text-sm">PO {po.po_number} is {String(po.status).replace(/_/g, " ")} — goods can be received only on approved POs.</p>;
-  const lines: GrnPoLine[] = (items ?? []).map((i) => ({ po_item_id: i.id, material: `${i.material_code} — ${i.description ?? i.material_name}`, is_paper: i.is_paper, unit: i.unit_code ?? "",
+  const lines: GrnPoLine[] = (items ?? []).map((i) => ({ po_item_id: i.id, material: String(i.description ?? i.material_name), is_paper: i.is_paper, unit: i.unit_code ?? "",
     pending: Number(i.pending_qty), ordered: Number(i.quantity), gsm: s(i.gsm), bf: i.bf ? s(i.bf) : "", width: i.reel_width_mm ? s(i.reel_width_mm) : "" }));
   const loc = (code: string) => (locs ?? []).find((l) => l.location_code === code)?.id;
   return (
     <div className="mx-auto max-w-[1500px]">
       <PageHeader eyebrow="Purchase" title={`Goods receipt against ${po.po_number}`} description="Enter every paper reel separately with its mill reel number and weights. Consumables are entered as quantity and batch." />
       <GrnForm poId={po.id} poNumber={po.po_number} supplier={po.supplier_name} lines={lines}
-        locations={(locs ?? []).map((l) => ({ value: l.id, label: `${l.location_code} — ${l.location_name}` }))} defaultPaperLoc={loc("PAPER-GODOWN")} defaultConsLoc={loc("CONSUMABLES")} />
+        locations={(locs ?? []).map((l) => ({ value: l.id, label: l.location_name }))} defaultPaperLoc={loc("PAPER-GODOWN")} defaultConsLoc={loc("CONSUMABLES")} />
     </div>
   );
 }

@@ -45,7 +45,7 @@ export function JobOperations({
               <span key={o.id} className="flex items-center gap-1.5">
                 <span className={`rounded-md border px-2 py-1 ${o.machine_code ? "border-maintenance/40 bg-maintenance-bg" : o.is_mandatory ? "border-dashed border-pending bg-pending-bg/40" : "border-dashed"}`}>
                   <span className="mr-1 text-xs text-muted-foreground">{o.operation_sequence}</span>{o.process_name}
-                  {o.machine_code && <span className="ml-1 font-mono text-[11px] text-maintenance">{o.machine_code}</span>}
+                  {o.machine_code && <span className="ml-1 text-[11px] text-maintenance">{o.machine_name ?? o.machine_code}</span>}
                 </span>
                 {i < active.length - 1 && <ArrowRight className="size-3.5 text-muted-foreground" />}
               </span>
@@ -79,7 +79,7 @@ export function JobOperations({
                     <TableCell>
                       {o.machine_code ? (
                         <div>
-                          <div className="flex items-center gap-1.5"><span className="font-mono text-[13px] font-medium">{o.machine_code}</span>{o.machine_status && <MachineStatusBadge status={o.machine_status as MachineStatus} />}</div>
+                          <div className="flex items-center gap-1.5"><span className="text-[13px] font-medium">{o.machine_name ?? o.machine_code}</span>{o.machine_status && <MachineStatusBadge status={o.machine_status as MachineStatus} />}</div>
                           <div className="text-xs text-muted-foreground">{o.operator_name ?? "No operator"}</div>
                         </div>
                       ) : <span className={`text-xs ${o.is_mandatory ? "text-pending" : "text-muted-foreground"}`}>Not assigned</span>}
@@ -136,7 +136,7 @@ export function JobOperations({
       />
       <ReasonDialog
         open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} reason="required" destructive
-        title={`Remove ${removing?.machine_code ?? ""} assignment?`}
+        title={`Remove the ${removing?.machine_name ?? "machine"} assignment?`}
         description="The schedule slot is released. If the job was planned, it goes back to Ready for Planning."
         confirmLabel="Remove" successMessage="Assignment removed"
         onConfirm={(r) => unassignOperation(removing!.assignment_id!, r)}

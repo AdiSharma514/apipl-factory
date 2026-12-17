@@ -64,7 +64,7 @@ export function useScheduleDialogs({
       )}
       <ReasonDialog
         open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} reason="required" destructive
-        title={`Remove ${removing?.job_number ?? ""} from ${removing?.machine_code ?? ""}?`}
+        title={`Remove ${removing?.job_number ?? ""} from ${removing?.machine_name ?? "this machine"}?`}
         description="The slot is released. A planned job returns to Ready for Planning."
         confirmLabel="Remove" successMessage="Assignment removed"
         onConfirm={(r) => unassignOperation(removing!.id, r)}
@@ -99,10 +99,10 @@ function DetailDialog({
 
   const rows: [string, React.ReactNode][] = [
     ["Customer", <>{r.customer_name} <span className="text-muted-foreground">· PO {r.customer_po_number}</span></>],
-    ["Product", <>{r.product_code} — {r.product_name}</>],
+    ["Product", <>{r.product_name}</>],
     ["Operation", <>{r.operation_sequence}. {r.process_name} <OperationStatusBadge status={r.operation_status} /></>],
     ["Quantity", <>{formatNumber(r.operation_quantity ?? r.planned_quantity, 0)} {r.unit_code}</>],
-    ["Machine", <>{r.machine_code} — {r.machine_name} <MachineStatusBadge status={r.machine_status as MachineStatus} /></>],
+    ["Machine", <>{r.machine_name} <MachineStatusBadge status={r.machine_status as MachineStatus} /></>],
     ["Operator", r.operator_name ?? "Not assigned"],
     ["Scheduled", <>{fmtIst(r.scheduled_start_at)} → {fmtIst(r.scheduled_end_at)}</>],
     ["Delivery", formatDate(r.delivery_date)],

@@ -23,16 +23,16 @@ export async function loadFilterOptions(supabase: SupabaseClient, need: (keyof F
   const q = async <R,>(key: keyof FilterOptions, run: () => PromiseLike<{ data: R[] | null }>, map: (r: R) => Option) =>
     want.has(key) ? ((await run()).data ?? []).map(map) : [];
   const [machines, processes, shifts, customers, products, jobs, vehicles, transporters] = await Promise.all([
-    q<{ id: string; machine_code: string; machine_name: string }>("machines", () => supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_code"),
-      (m) => ({ value: m.id, label: `${m.machine_code} — ${m.machine_name}` })),
+    q<{ id: string; machine_code: string; machine_name: string }>("machines", () => supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_name"),
+      (m) => ({ value: m.id, label: m.machine_name })),
     q<{ id: string; process_name: string }>("processes", () => supabase.from("processes").select("id, process_name").eq("is_active", true).order("sequence_no"),
       (p) => ({ value: p.id, label: p.process_name })),
     q<{ id: string; shift_code: string; shift_name: string }>("shifts", () => supabase.from("shifts").select("id, shift_code, shift_name").eq("is_active", true).order("start_time"),
-      (s) => ({ value: s.id, label: `${s.shift_code} — ${s.shift_name}` })),
+      (s) => ({ value: s.id, label: s.shift_name })),
     q<{ id: string; customer_name: string }>("customers", () => supabase.from("customers").select("id, customer_name").eq("is_active", true).order("customer_name").limit(2000),
       (c) => ({ value: c.id, label: c.customer_name })),
-    q<{ id: string; product_code: string; product_name: string }>("products", () => supabase.from("products").select("id, product_code, product_name").eq("is_active", true).order("product_code").limit(3000),
-      (p) => ({ value: p.id, label: `${p.product_code} — ${p.product_name}` })),
+    q<{ id: string; product_code: string; product_name: string }>("products", () => supabase.from("products").select("id, product_code, product_name").eq("is_active", true).order("product_name").limit(3000),
+      (p) => ({ value: p.id, label: p.product_name })),
     q<{ id: string; job_number: string; customer_name: string }>("jobs", () => supabase.from("v_production_jobs").select("id, job_number, customer_name")
       .not("status", "in", "(draft,cancelled)").order("created_at", { ascending: false }).limit(400),
       (j) => ({ value: j.id, label: `${j.job_number} · ${j.customer_name}` })),
@@ -47,4 +47,18 @@ export async function loadFilterOptions(supabase: SupabaseClient, need: (keyof F
 /** Evaluate management alerts (throttled to once per 5 minutes in the database). Never blocks a page. */
 export async function refreshAlerts(supabase: SupabaseClient) {
   try { await supabase.rpc("raise_management_alerts", { p_force: false }); } catch { /* alerts are best effort on page load */ }
+}
+
+/** Names for analytics rows that carry only ids or codes (machines, shifts, products). */
+export async function loadNameMaps(supabase: SupabaseClient) {
+  const [m, s, p] = await Promise.all([
+    supabase.from("machines").select("id, machine_code, machine_name"),
+    supabase.from("shifts").select("id, shift_code, shift_name"),
+    supabase.from("products").select("id, product_code, product_name").limit(10000),
+  ]);
+  const machine = new Map<string, string>(), shift = new Map<string, string>(), product = new Map<string, string>();
+  for (const r of (m.data ?? []) as Record<string, string>[]) { machine.set(r.id, r.machine_name); machine.set(r.machine_code, r.machine_name); }
+  for (const r of (s.data ?? []) as Record<string, string>[]) { shift.set(r.id, r.shift_name); shift.set(r.shift_code, r.shift_name); }
+  for (const r of (p.data ?? []) as Record<string, string>[]) { product.set(r.id, r.product_name); product.set(r.product_code, r.product_name); }
+  return { machine, shift, product };
 }

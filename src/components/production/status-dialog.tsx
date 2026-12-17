@@ -96,7 +96,7 @@ export function StatusDialog({
         client_request_id: requestId,
       }));
       if (res.ok) {
-        toast.success(`${machine.machine_code} is now ${machineStatusInfo[status].label}${res.data?.duplicate_request ? " (already saved)" : ""}`);
+        toast.success(`${machine.machine_name ?? machine.machine_code} is now ${machineStatusInfo[status].label}${res.data?.duplicate_request ? " (already saved)" : ""}`);
         onOpenChange(false);
       } else {
         setNetworkFailed(!!res.network);
@@ -112,7 +112,7 @@ export function StatusDialog({
     <Dialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Update status — {machine.machine_code}</DialogTitle>
+          <DialogTitle>Update status — {machine.machine_name ?? machine.machine_code}</DialogTitle>
           <DialogDescription className="flex items-center gap-2">{machine.machine_name} · now <MachineStatusBadge status={machine.current_status} /></DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
@@ -168,7 +168,7 @@ export function StatusDialog({
               <Label htmlFor="operator">Operator{status === "running" && <span className="text-primary">*</span>}</Label>
               <NativeSelect id="operator" value={operatorId} onChange={(e) => setOperatorId(e.target.value)}>
                 <option value="">Select operator…</option>
-                {operators.map((o) => <option key={o.id} value={o.id}>{o.employee_name} ({o.employee_id})</option>)}
+                {operators.map((o) => <option key={o.id} value={o.id}>{o.employee_name}</option>)}
               </NativeSelect>
             </div>
           )}

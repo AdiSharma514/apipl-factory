@@ -46,7 +46,7 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
           {["draft", "pending_approval", "approved"].includes(po.status) && ctx.can("purchase.manage") && !Number(po.grn_count) &&
             <CommandButton label="Cancel PO" variant="ghost" run={run("cancel")} reason={{ label: "Reason", required: true }} success="PO cancelled" />}
         </>} />
-      <Panel title={po.supplier_name} description={`${po.supplier_code}${po.supplier_gstin ? ` · GSTIN ${po.supplier_gstin}` : ""}${po.supplier_state ? ` · ${po.supplier_state}` : ""}`}
+      <Panel title={po.supplier_name} description={`${po.supplier_gstin ? `GSTIN ${po.supplier_gstin}` : "GSTIN not recorded"}${po.supplier_state ? ` · ${po.supplier_state}` : ""}`}
         actions={<StatusPill meta={poStatus} status={po.status} />}>
         <Facts items={[["PO date", istDate(po.po_date)], ["Expected delivery", po.expected_delivery_date ? istDate(po.expected_delivery_date) : "—"], ["Delivery location", po.delivery_location],
           ["Payment terms", po.payment_terms], ["GST", po.gst_mode === "intra" ? "CGST + SGST" : "IGST"], ["Created by", po.created_by_name],
@@ -62,13 +62,13 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
             <th className="text-right font-medium">Awaiting</th><th className="text-right font-medium">Rejected</th><th className="text-right font-medium">Pending</th><th /></tr></thead>
           <tbody>{(items ?? []).map((i) => (
             <tr key={i.id} className="border-b last:border-0"><td className="py-1.5 text-xs text-muted-foreground">{i.line_no}</td>
-              <td>{i.material_code}<div className="text-xs text-muted-foreground">{i.description}{i.indent_number ? ` · ${i.indent_number}` : " · direct"}</div></td>
+              <td>{i.material_name}<div className="text-xs text-muted-foreground">{i.description !== i.material_name ? i.description : ""}{i.indent_number ? ` · ${i.indent_number}` : " · direct"}</div></td>
               <td className="text-xs">{paperSpec(i, "reel_width_mm")}</td><td className="text-right tabular-nums">{qty(i.quantity, i.unit_code)}</td>
               <td className="text-right tabular-nums">{inr(i.rate)}</td><td className="text-right tabular-nums">{Number(i.discount_pct) ? `${Number(i.discount_pct)}%` : "—"}</td>
               <td className="text-right tabular-nums">{Number(i.gst_pct)}%</td><td className="text-right tabular-nums">{inr(i.taxable_amount)}</td><td className="text-right tabular-nums">{inr(i.total_amount)}</td>
               <td className="text-right tabular-nums">{qty(i.accepted_qty)}</td><td className="text-right tabular-nums">{qty(i.awaiting_qty)}</td><td className="text-right tabular-nums">{qty(i.rejected_qty)}</td>
               <td className="text-right font-medium tabular-nums">{qty(i.pending_qty)}{Number(i.excess_allowed_qty) > 0 && <div className="text-xs font-normal text-muted-foreground">+{qty(i.excess_allowed_qty)} allowed</div>}</td>
-              <td className="text-right">{receiving && ctx.can("purchase.approve") && <ExcessButton poItemId={i.id} label={i.material_code} />}</td></tr>))}</tbody></table></div>
+              <td className="text-right">{receiving && ctx.can("purchase.approve") && <ExcessButton poItemId={i.id} label={i.material_name} />}</td></tr>))}</tbody></table></div>
         <div className="ml-auto mt-3 max-w-xs space-y-1 text-sm">
           <div className="flex justify-between"><span>Taxable</span><span className="tabular-nums">{inr(po.taxable_total)}</span></div>
           {po.gst_mode === "intra" ? <><div className="flex justify-between text-muted-foreground"><span>CGST</span><span className="tabular-nums">{inr(gst / 2)}</span></div>

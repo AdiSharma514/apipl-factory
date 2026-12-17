@@ -51,7 +51,7 @@ export function EntriesView({
 
   const opts = (f: (r: ProductionEntryRow) => string | null) => [...new Set(rows.map(f).filter(Boolean))].sort().map((v) => ({ value: v!, label: v! }));
   const q = search.trim().toLowerCase();
-  const shown = rows.filter((r) => (!machine || r.machine_code === machine) && (!shift || r.shift_code === shift) && (!type || r.entry_type === type)
+  const shown = rows.filter((r) => (!machine || r.machine_name === machine) && (!shift || r.shift_name === shift) && (!type || r.entry_type === type)
     && (!status || r.entry_status === status)
     && (!q || [r.entry_number, r.job_number, r.customer_name, r.operator_name, r.process_name, r.product_name].some((v) => v?.toLowerCase().includes(q))));
   const totals = useMemo(() => shown.filter((r) => r.entry_status === "posted").reduce((t, r) => ({
@@ -78,7 +78,7 @@ export function EntriesView({
             {pending.map((r) => (
               <div key={r.id} className="flex flex-col gap-2 rounded-md border bg-pending-bg/40 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm">
-                  <div><span className="font-mono font-medium">{r.entry_number}</span> · <Link className="font-mono hover:underline" href={`/production/operations/${r.job_operation_id}`}>{r.job_number}</Link> · {r.process_name} · {r.machine_code}</div>
+                  <div><span className="font-mono font-medium">{r.entry_number}</span> · <Link className="font-mono hover:underline" href={`/production/operations/${r.job_operation_id}`}>{r.job_number}</Link> · {r.process_name} · {r.machine_name}</div>
                   <div>Accepted <b>{qty(r.accepted_quantity)}</b> (gross {qty(r.gross_quantity)}, rejected {qty(r.rejected_quantity)}) — overproduction</div>
                   <div className="text-xs text-muted-foreground">Reason: {r.reason} · by {r.created_by_name}, {fmtIst(r.created_at)}</div>
                 </div>
@@ -102,8 +102,8 @@ export function EntriesView({
             <Input type="date" value={to} min={from} onChange={(e) => e.target.value && go(from, e.target.value)} className="w-40" aria-label="To" />
           </div>
           <SearchInput value={search} onChange={setSearch} placeholder="Entry, job, customer, operator…" />
-          <FilterSelect label="Machine" value={machine} onChange={setMachine} options={opts((r) => r.machine_code)} />
-          <FilterSelect label="Shift" value={shift} onChange={setShift} options={opts((r) => r.shift_code)} />
+          <FilterSelect label="Machine" value={machine} onChange={setMachine} options={opts((r) => r.machine_name)} />
+          <FilterSelect label="Shift" value={shift} onChange={setShift} options={opts((r) => r.shift_name)} />
           <FilterSelect label="Type" value={type} onChange={setType} options={Object.entries(entryTypeMeta).map(([value, m]) => ({ value, label: m.label }))} />
           <FilterSelect label="Status" value={status} onChange={setStatus} options={Object.entries(entryStatusMeta).map(([value, m]) => ({ value, label: m.label }))} />
         </div>
@@ -120,8 +120,8 @@ export function EntriesView({
       <DataTable rows={shown} rowKey={(r) => r.id} pageSize={50} emptyTitle="No entries in this period"
         columns={[
           { id: "no", header: "Entry", cell: (r) => <span className="font-mono text-xs">{r.entry_number}</span>, sortValue: (r) => r.entry_number },
-          { id: "date", header: "Date", cell: (r) => <span className="whitespace-nowrap">{r.entry_date}{r.shift_code ? ` · ${r.shift_code}` : ""}</span>, sortValue: (r) => r.entry_date },
-          { id: "machine", header: "Machine", cell: (r) => <span className="font-mono text-xs">{r.machine_code}</span>, sortValue: (r) => r.machine_code, hideOnMobile: true },
+          { id: "date", header: "Date", cell: (r) => <span className="whitespace-nowrap">{r.entry_date}{r.shift_name ? ` · ${r.shift_name}` : ""}</span>, sortValue: (r) => r.entry_date },
+          { id: "machine", header: "Machine", cell: (r) => <span className="text-xs">{r.machine_name}</span>, sortValue: (r) => r.machine_name, hideOnMobile: true },
           { id: "job", header: "Job · process", cell: (r) => <Link className="hover:underline" href={`/production/operations/${r.job_operation_id}`}><span className="font-mono">{r.job_number}</span> · {r.process_name}</Link>, sortValue: (r) => r.job_number },
           { id: "cust", header: "Customer", cell: (r) => r.customer_name, hideOnMobile: true },
           { id: "gross", header: "Gross", align: "right", cell: (r) => qty(r.gross_quantity), sortValue: (r) => Number(r.gross_quantity) },

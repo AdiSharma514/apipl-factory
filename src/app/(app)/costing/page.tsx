@@ -53,7 +53,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
             { key: "act_qty", label: "Accepted qty", type: "number" }, { key: "var", label: "Cost variance", type: "inr", help: "(actual − estimate) per box × accepted quantity" },
             { key: "var_pct", label: "Variance %", type: "percent" }, { key: "mat", label: "Material var.", type: "inr", decimals: 0 }, { key: "conv", label: "Conversion var.", type: "inr", decimals: 0 },
             { key: "oh", label: "Overhead var.", type: "inr", decimals: 0 }, { key: "state", label: "Actual" }]}
-          rows={list.map((r) => ({ job: r.job_number, href: `/costing/jobs/${r.production_job_id}`, customer: r.customer_name, product: `${r.product_code} ${r.product_name ?? ""}`.trim(),
+          rows={list.map((r) => ({ job: r.job_number, href: `/costing/jobs/${r.production_job_id}`, customer: r.customer_name, product: r.product_name ?? r.product_code ?? "Custom sheet",
             status: r.job_status.replace(/_/g, " "), est_box: r.estimated_per_box, act_box: r.actual_per_box, act_qty: r.actual_quantity, var: r.cost_variance, var_pct: r.cost_variance_pct,
             mat: r.material_variance, conv: r.conversion_variance, oh: r.overhead_variance,
             state: !r.actual_version ? "" : `${r.actual_status === "final" ? "Final" : "Calculated"}${r.actual_complete ? "" : ` · ${r.actual_missing_count} missing`}`,

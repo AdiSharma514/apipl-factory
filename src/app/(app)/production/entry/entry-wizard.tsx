@@ -142,8 +142,8 @@ export function EntryWizard({
               <button key={m.id} type="button" disabled={n === 0} onClick={() => { setMachineId(m.id); setStep("job"); }}
                 className="flex min-h-24 flex-col items-start justify-between rounded-lg border bg-card p-3 text-left shadow-xs transition-shadow hover:shadow-md disabled:opacity-45">
                 <div>
-                  <div className="font-mono text-sm font-semibold text-navy-900">{m.machine_code}</div>
-                  <div className="line-clamp-2 text-xs text-muted-foreground">{m.machine_name}</div>
+                  <div className="line-clamp-2 text-sm font-semibold text-navy-900">{m.machine_name}</div>
+                  {m.department && <div className="text-xs text-muted-foreground">{m.department}</div>}
                 </div>
                 <div className="mt-2 flex w-full items-center justify-between gap-1">
                   <MachineStatusBadge status={m.display_status} />
@@ -158,7 +158,7 @@ export function EntryWizard({
       {step === "job" && (
         <div className="space-y-3">
           {machineTargets.length === 0 && (
-            <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No job on {machine?.machine_code} can take production now. Jobs must be planned and assigned to this machine.</CardContent></Card>
+            <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No job on {machine?.machine_name} can take production now. Jobs must be planned and assigned to this machine.</CardContent></Card>
           )}
           {machineTargets.map((t) => (
             <button key={t.job_operation_id} type="button" onClick={() => { setOpId(t.job_operation_id); setStep("form"); }}
@@ -196,7 +196,7 @@ export function EntryWizard({
               <Label htmlFor="operator">Operator<span className="text-primary">*</span></Label>
               <NativeSelect id="operator" value={operatorId} onChange={(e) => setOperatorId(e.target.value)} className="h-11 text-base">
                 <option value="">Select operator…</option>
-                {operators.map((o) => <option key={o.id} value={o.id}>{o.employee_name} ({o.employee_id})</option>)}
+                {operators.map((o) => <option key={o.id} value={o.id}>{o.employee_name}</option>)}
               </NativeSelect>
             </div>
             <button type="button" onClick={() => setMore(!more)} className="flex items-center gap-1 text-sm font-medium text-navy-700">
@@ -209,7 +209,7 @@ export function EntryWizard({
                     <Label htmlFor="shift">Shift</Label>
                     <NativeSelect id="shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
                       <option value="">Auto (by time)</option>
-                      {shifts.map((s) => <option key={s.id} value={s.id}>{s.shift_code} · {formatTime(s.start_time)}–{formatTime(s.end_time)}</option>)}
+                      {shifts.map((s) => <option key={s.id} value={s.id}>{s.shift_name} · {formatTime(s.start_time)}–{formatTime(s.end_time)}</option>)}
                     </NativeSelect>
                   </div>
                   <div className="space-y-1.5">
@@ -254,7 +254,7 @@ export function EntryWizard({
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
               <dt className="text-muted-foreground">Operator</dt><dd>{operators.find((o) => o.id === operatorId)?.employee_name}</dd>
-              <dt className="text-muted-foreground">Shift</dt><dd>{shiftId ? shifts.find((s) => s.id === shiftId)?.shift_code : "Auto (by time)"} · {entryDate}</dd>
+              <dt className="text-muted-foreground">Shift</dt><dd>{shiftId ? shifts.find((s) => s.id === shiftId)?.shift_name : "Auto (by time)"} · {entryDate}</dd>
               {(startTime || endTime) && <><dt className="text-muted-foreground">Time</dt><dd>{startTime || "—"} → {endTime || "—"}</dd></>}
               {rw > 0 && <><dt className="text-muted-foreground">Rework</dt><dd>{qty(rw)}</dd></>}
               {remarks && <><dt className="text-muted-foreground">Remarks</dt><dd>{remarks}</dd></>}
@@ -337,7 +337,7 @@ function Breadcrumb({ step, machine, target, onMachine, onJob }: { step: Step; m
   if (step === "machine") return <p className="mb-3 text-sm text-muted-foreground">1. Choose the machine</p>;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-1 text-sm">
-      <button type="button" onClick={onMachine} className="rounded bg-muted px-2 py-1 font-mono font-medium hover:bg-accent">{machine?.machine_code ?? "Machine"}</button>
+      <button type="button" onClick={onMachine} className="rounded bg-muted px-2 py-1 font-medium hover:bg-accent">{machine?.machine_name ?? "Machine"}</button>
       {step !== "job" && target && <><ChevronRight className="size-4 text-muted-foreground" /><button type="button" onClick={onJob} className="rounded bg-muted px-2 py-1 font-mono font-medium hover:bg-accent">{target.job_number}</button></>}
       {step === "job" && <span className="text-muted-foreground">· 2. Choose the job</span>}
     </div>
@@ -347,7 +347,7 @@ function Breadcrumb({ step, machine, target, onMachine, onJob }: { step: Step; m
 function JobSummary({ t }: { t: EntryTarget }) {
   return (
     <div className="rounded-md bg-muted/60 p-3 text-sm">
-      <div className="flex items-center justify-between"><span className="font-mono font-semibold">{t.job_number}</span><span className="text-xs text-muted-foreground">{t.machine_code}</span></div>
+      <div className="flex items-center justify-between"><span className="font-mono font-semibold">{t.job_number}</span><span className="text-xs text-muted-foreground">{t.machine_name ?? t.machine_code}</span></div>
       <div>{t.operation_sequence}. {t.process_name} · {t.customer_name}</div>
       <div className="truncate text-xs text-muted-foreground">{t.product_name}{t.ply ? ` · ${t.ply} ply` : ""}{dims(t) ? ` · ${dims(t)}` : ""}</div>
       <div className="mt-1 text-xs">Planned {qty(t.target_quantity)} · accepted so far <b>{qty(t.accepted_quantity)}</b> · balance <b>{qty(t.balance_quantity)}</b>{t.tracks_input ? ` · WIP available ${qty(t.input_wip)}` : ""}</div>

@@ -113,7 +113,7 @@ export function OperationDetail({
         <Card>
           <CardHeader><CardTitle>Machine & timing</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label="Machine">{op.machine_id ? <Link className="font-mono hover:underline" href={`/production/machines/${op.machine_id}`}>{op.machine_code}</Link> : "Not assigned"} {op.machine_status && <MachineStatusBadge status={op.machine_status} />}</Row>
+            <Row label="Machine">{op.machine_id ? <Link className="hover:underline" href={`/production/machines/${op.machine_id}`}>{op.machine_name ?? op.machine_code}</Link> : "Not assigned"} {op.machine_status && <MachineStatusBadge status={op.machine_status} />}</Row>
             <Row label="Operator">{op.operator_name ?? "—"}</Row>
             <Row label="Input">{inputSourceMeta[op.input_source]?.short}</Row>
             <Row label="Scheduled">{fmtIst(op.scheduled_start_at)} → {fmtIst(op.scheduled_end_at)}</Row>
@@ -142,7 +142,7 @@ export function OperationDetail({
                       <span>Accepted <b className="text-foreground">{qty(r.accepted_quantity)}</b></span>
                       <span>Waiting <b className="text-foreground">{qty(Number(w?.input_balance ?? 0))}</b></span>
                       <span>To move <b className="text-foreground">{qty(Number(w?.output_balance ?? 0))}</b></span>
-                      <span>{r.machine_code ?? "—"}</span>
+                      <span>{r.machine_name ?? r.machine_code ?? "—"}</span>
                     </div>
                   </Link>
                   {i < route.length - 1 && <span className="hidden text-muted-foreground md:block">→</span>}
@@ -159,7 +159,7 @@ export function OperationDetail({
           <DataTable rows={entries} rowKey={(r) => r.id} pageSize={15} emptyTitle="No production recorded yet"
             columns={[
               { id: "no", header: "Entry", cell: (r) => <span className="font-mono text-xs">{r.entry_number}</span> },
-              { id: "d", header: "Date", cell: (r) => `${r.entry_date}${r.shift_code ? ` · ${r.shift_code}` : ""}` },
+              { id: "d", header: "Date", cell: (r) => `${r.entry_date}${r.shift_name ?? r.shift_code ? ` · ${r.shift_name ?? r.shift_code}` : ""}` },
               { id: "g", header: "Gross", align: "right", cell: (r) => qty(r.gross_quantity) },
               { id: "r", header: "Rej.", align: "right", cell: (r) => qty(r.rejected_quantity) },
               { id: "a", header: "Acc.", align: "right", cell: (r) => <b>{qty(r.accepted_quantity)}</b> },

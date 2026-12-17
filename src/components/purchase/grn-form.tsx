@@ -108,7 +108,7 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
                 </table>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button size="sm" variant="ghost" onClick={() => upd(pl.po_item_id, (x) => ({ ...x, reels: [...x.reels, { ...(x.reels.at(-1) ?? blankReel(pl)), supplier_reel_number: "", gross_weight: "" }] }))}><Plus /> Add reel</Button>
-                  <span className="text-xs text-muted-foreground">{l.reels.filter((r) => r.gross_weight).length} reel(s). Each reel gets its own Reel ID when the GRN is received.</span>
+                  <span className="text-xs text-muted-foreground">{l.reels.filter((r) => r.gross_weight).length} reel(s). Each reel gets its own reel reference automatically when the GRN is received.</span>
                   <span className="flex-1" />
                   <Label className="text-xs">Line location</Label>
                   <NativeSelect className="w-56" value={l.storage_location_id} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, storage_location_id: e.target.value }))}><option value="">—</option>{locations.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>
@@ -129,7 +129,7 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
         <Button onClick={save} disabled={pending}>{pending && <Loader2 className="animate-spin" />}Save GRN (draft)</Button>
         <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Nothing goes into stock yet. After saving: <b>Receive</b> (Reel IDs are given, quantity checked against the PO) → <b>Quality inspection</b> → accepted material is added to inventory.</p>
+      <p className="text-xs text-muted-foreground">Nothing goes into stock yet. After saving: <b>Receive</b> (reel references are given, quantity checked against the PO) → <b>Quality inspection</b> → accepted material is added to inventory.</p>
     </div>
   );
 }

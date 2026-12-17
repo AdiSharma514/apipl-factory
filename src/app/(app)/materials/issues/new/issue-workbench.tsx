@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
 import { Panel } from "@/components/analytics/ui";
 import { CommandButton } from "@/components/purchase/command-button";
 import { qty } from "@/lib/purchase/meta";
@@ -106,8 +107,9 @@ export function IssueWorkbench({ jobId, req, operations, machines, consumables }
       <Panel title="Consumables (ink, starch, wire, gum …)" description="Issued by lot; added to the same issue document.">
         {cons.map((c, i) => (
           <div key={i} className="mb-2 flex flex-wrap items-center gap-2">
-            <NativeSelect className="w-[480px] max-w-full" value={c.lot_id} onChange={(e) => setCons(cons.map((x, j) => (j === i ? { ...x, lot_id: e.target.value } : x)))} aria-label="Consumable lot">
-              <option value="">Select lot…</option>{consumables.map((o) => <option key={o.id} value={o.id}>{o.label} — {qty(o.available, o.unit)} available</option>)}</NativeSelect>
+            <div className="w-[480px] max-w-full"><SearchSelect value={c.lot_id} onChange={(val) => setCons(cons.map((x, j) => (j === i ? { ...x, lot_id: val } : x)))} aria-label="Consumable lot"
+              placeholder="Select ink, starch, wire…" searchPlaceholder="Search material, shade, batch…"
+              options={consumables.map((o) => ({ value: o.id, label: o.label, hint: `${qty(o.available, o.unit)} available` }))} /></div>
             <Input className="w-32" type="number" min={0} placeholder="Quantity" value={c.quantity} onChange={(e) => setCons(cons.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} aria-label="Consumable quantity" />
             <Button size="icon" variant="ghost" aria-label="Remove" onClick={() => setCons(cons.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>))}

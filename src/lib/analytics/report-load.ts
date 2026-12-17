@@ -12,15 +12,15 @@ export interface LoadedReport {
 }
 
 const lookups: Record<string, { table: string; label: (r: Record<string, unknown>) => string; title: string }> = {
-  machine: { table: "machines", label: (r) => String(r.machine_code), title: "Machine" },
+  machine: { table: "machines", label: (r) => String(r.machine_name), title: "Machine" },
   process: { table: "processes", label: (r) => String(r.process_name), title: "Process" },
-  shift: { table: "shifts", label: (r) => String(r.shift_code), title: "Shift" },
+  shift: { table: "shifts", label: (r) => String(r.shift_name), title: "Shift" },
   customer: { table: "customers", label: (r) => String(r.customer_name), title: "Customer" },
-  product: { table: "products", label: (r) => String(r.product_code), title: "Product" },
+  product: { table: "products", label: (r) => String(r.product_name), title: "Product" },
   job: { table: "production_jobs", label: (r) => String(r.job_number), title: "Job" },
   vehicle: { table: "vehicles", label: (r) => String(r.registration_number), title: "Vehicle" },
   transporter: { table: "transporters", label: (r) => String(r.transporter_name), title: "Transporter" },
-  material: { table: "materials", label: (r) => `${r.material_code} — ${r.material_name}`, title: "Material" },
+  material: { table: "materials", label: (r) => String(r.material_name), title: "Material" },
   supplier: { table: "suppliers", label: (r) => String(r.supplier_name), title: "Supplier" },
 };
 

@@ -51,10 +51,10 @@ export function JobsView({ rows, initialStatus, initialCustomer }: { rows: JobRo
       ),
     },
     {
-      id: "product", header: "Product", hideOnMobile: true, sortValue: (r) => r.product_code,
+      id: "product", header: "Product", hideOnMobile: true, sortValue: (r) => r.product_name,
       cell: (r) => (
         <div className="min-w-0">
-          <div className="font-mono text-xs">{r.product_code}</div>
+          <div className="max-w-[14rem] truncate text-xs">{r.product_name}</div>
           <div className="max-w-[14rem] truncate text-xs text-muted-foreground">{r.route_summary ?? "No route yet"}</div>
         </div>
       ),

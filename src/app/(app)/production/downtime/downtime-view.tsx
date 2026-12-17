@@ -63,7 +63,7 @@ export function DowntimeView({
             <Card key={d.id} className={cn("border-l-4", d.kind === "breakdown" ? "border-l-breakdown bg-breakdown-bg/30" : "border-l-service")}>
               <CardContent className="space-y-2 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <Link href={`/production/machines/${d.machine_id}`} className="font-mono font-semibold hover:underline">{d.machine_code}</Link>
+                  <Link href={`/production/machines/${d.machine_id}`} className="font-semibold hover:underline">{d.machine_name}</Link>
                   <Badge variant={d.kind === "breakdown" ? "breakdown" : "service"} dot>{d.kind === "breakdown" ? "Breakdown" : "Maintenance"} · {minutesLabel(d.elapsed_minutes)}</Badge>
                 </div>
                 <div className="text-sm"><b>{d.category ? downtimeCategoryLabel[d.category] : "Maintenance"}</b>: {d.reason}</div>
@@ -82,7 +82,7 @@ export function DowntimeView({
             <span className="text-muted-foreground">–</span>
             <Input type="date" value={to} min={from} onChange={(e) => e.target.value && router.push(`${pathname}?from=${from}&to=${e.target.value}`)} className="w-40" aria-label="To" />
           </div>
-          <FilterSelect label="Machine" value={machine} onChange={setMachine} options={machines.map((m) => ({ value: m.machine_code, label: m.machine_code }))} />
+          <FilterSelect label="Machine" value={machine} onChange={setMachine} options={machines.map((m) => ({ value: m.machine_code, label: m.machine_name }))} />
           <FilterSelect label="Category" value={category} onChange={setCategory} options={Object.entries(downtimeCategoryLabel).map(([value, label]) => ({ value, label }))} />
           <FilterSelect label="Type" value={kind} onChange={setKind} options={[{ value: "breakdown", label: "Breakdown" }, { value: "maintenance", label: "Maintenance" }, { value: "other", label: "Other" }]} />
           <FilterSelect label="Status" value={status} onChange={setStatus} options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} />
@@ -110,7 +110,7 @@ export function DowntimeView({
       <DataTable rows={shown} rowKey={(r) => r.id} pageSize={50} emptyTitle="No downtime in this period"
         columns={[
           { id: "no", header: "No.", cell: (r) => <span className="font-mono text-xs">{r.downtime_number}</span>, sortValue: (r) => r.downtime_number },
-          { id: "m", header: "Machine", cell: (r) => <Link className="font-mono hover:underline" href={`/production/machines/${r.machine_id}`}>{r.machine_code}</Link>, sortValue: (r) => r.machine_code },
+          { id: "m", header: "Machine", cell: (r) => <Link className="hover:underline" href={`/production/machines/${r.machine_id}`}>{r.machine_name}</Link>, sortValue: (r) => r.machine_name },
           { id: "k", header: "Type", cell: (r) => <Badge variant={r.kind === "breakdown" ? "breakdown" : "service"}>{r.kind === "breakdown" ? "Breakdown" : r.kind === "maintenance" ? "Maintenance" : "Other"}</Badge> },
           { id: "c", header: "Category", cell: (r) => (r.category ? downtimeCategoryLabel[r.category] : "—"), sortValue: (r) => r.category, hideOnMobile: true },
           { id: "r", header: "Reason", cell: (r) => r.reason },
@@ -154,7 +154,7 @@ function ResolveDialog({ row, onClose }: { row: DowntimeRow | null; onClose: () 
     if (resolution.trim().length < 3) { setError("Describe how it was resolved."); return; }
     start(async () => {
       const r = await safeCall(() => resolveDowntime(row!.id, resolution, next, { client_request_id: newRequestId() }));
-      if (r.ok) { toast.success(`${row!.machine_code}: downtime closed`); setResolution(""); onClose(); } else setError(r.error ?? "Could not close.");
+      if (r.ok) { toast.success(`${row!.machine_name}: downtime closed`); setResolution(""); onClose(); } else setError(r.error ?? "Could not close.");
     });
   }
   return (
@@ -162,7 +162,7 @@ function ResolveDialog({ row, onClose }: { row: DowntimeRow | null; onClose: () 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><AlertTriangle className="size-4 text-breakdown" /> Resolve {row.downtime_number}</DialogTitle>
-          <DialogDescription>{row.machine_code}: {row.reason} — open for {minutesLabel(row.elapsed_minutes)}</DialogDescription>
+          <DialogDescription>{row.machine_name}: {row.reason} — open for {minutesLabel(row.elapsed_minutes)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
           <div className="space-y-1.5"><Label htmlFor="res">Resolution<span className="text-primary">*</span></Label><Textarea id="res" rows={3} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="What was done to fix it" /></div>
@@ -204,7 +204,7 @@ function RecordDialog({ machines, onClose }: { machines: { id: string; machine_c
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>Record past downtime</DialogTitle><DialogDescription>For a stoppage that is already over (e.g. power cut noted at shift end). Times in IST. Machine status is not changed.</DialogDescription></DialogHeader>
         <DialogBody className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label>Machine*</Label><NativeSelect value={f.machine_id} onChange={set("machine_id")}><option value="">Select…</option>{machines.map((m) => <option key={m.id} value={m.id}>{m.machine_code} — {m.machine_name}</option>)}</NativeSelect></div>
+          <div className="space-y-1.5"><Label>Machine*</Label><NativeSelect value={f.machine_id} onChange={set("machine_id")}><option value="">Select…</option>{machines.map((m) => <option key={m.id} value={m.id}>{m.machine_name}</option>)}</NativeSelect></div>
           <div className="space-y-1.5"><Label>Type</Label><NativeSelect value={f.kind} onChange={set("kind")}><option value="breakdown">Breakdown</option><option value="maintenance">Maintenance</option><option value="other">Other</option></NativeSelect></div>
           <div className="space-y-1.5"><Label>Category{f.kind === "breakdown" && "*"}</Label><NativeSelect value={f.category} onChange={set("category")}><option value="">Select…</option>{Object.entries(downtimeCategoryLabel).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect></div>
           <div />

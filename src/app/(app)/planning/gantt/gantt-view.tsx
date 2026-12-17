@@ -143,7 +143,7 @@ export function GanttView({
             {machines.map((m) => (
               <div key={m.id} className="flex flex-col justify-center border-b px-3" style={{ height: ROW_H }}>
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-xs font-semibold text-navy-900">{m.machine_code}</span>
+                  <span className="text-xs font-semibold text-navy-900">{m.machine_name}</span>
                   <MachineStatusBadge status={m.current_status as MachineStatus} />
                 </div>
                 <div className="truncate text-[11px] text-muted-foreground">{m.machine_name}</div>

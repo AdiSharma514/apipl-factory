@@ -56,7 +56,7 @@ export default async function JobCostingPage({ params, searchParams }: { params:
     <div className="mx-auto max-w-[1500px]">
       <Link href="/costing" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Costing</Link>
       <PageHeader eyebrow="Job costing · confidential" title={`${job.job_number} · ${job.customer_name}`}
-        description={`${job.product_code} ${job.product_name ?? ""}${p?.ply ? ` · ${String(p.ply)}-ply` : ""} · planned ${fmtQty(job.planned_quantity)} · job ${String(job.job_status).replace(/_/g, " ")}`}
+        description={`${job.product_name ?? job.product_code ?? "Custom sheet"}${p?.ply ? ` · ${String(p.ply)}-ply` : ""} · planned ${fmtQty(job.planned_quantity)} · job ${String(job.job_status).replace(/_/g, " ")}`}
         actions={<Link href={`/planning/jobs/${id}`} className="text-sm text-navy-800 hover:underline">Job history →</Link>} />
       <CostingActions jobId={id} canManage={ctx.can("costing.manage")} canApprove={ctx.can("costing.approve")} actualId={act?.is_current ? act.id : null}
         actualFinal={act?.status === "final"} actualComplete={act?.is_complete ?? false} heads={headList.map((h) => ({ value: h.id, label: h.name }))}

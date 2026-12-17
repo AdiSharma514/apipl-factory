@@ -53,21 +53,21 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
 
   if (["fg_stock", "fg_customer", "fg_product", "fg_job", "fg_ageing"].includes(tab)) {
     const { data } = await supabase.from("v_fg_lots").select("*").order("received_at").limit(20000);
-    const lots = ((data ?? []) as FgLotRow[]).filter((l) => matches(f, customerName, { customer_code: l.customer_code, product: `${l.product_code} ${l.product_name}`, job: l.job_number, order: l.order_number }));
+    const lots = ((data ?? []) as FgLotRow[]).filter((l) => matches(f, customerName, { customer_code: l.customer_code, product: l.product_name, job: l.job_number, order: l.order_number }));
     const inStore = lots.filter((l) => n(l.on_hand) !== 0);
     if (tab === "fg_stock") {
       const cols = [C("lot", "Lot"), C("received", "Received", "date"), C("customer", "Customer"), C("order", "Order"), C("job", "Job"), C("product", "Product"), C("spec", "Size / ply"),
         num("available", "Available"), num("reserved", "Reserved"), num("loading", "Loading"), num("quality_hold", "Quality hold"), num("damaged", "Damaged"),
         num("returned", "Returned pending"), num("on_hand", "In store"), C("locations", "Locations"), num("age", "Age (days)")];
       return out("Finished goods stock (current)", cols, inStore.map((l) => ({ lot: l.receipt_number, received: istDate(l.received_at), customer: l.customer_name, order: l.order_number, job: l.job_number,
-        product: `${l.product_code} ${l.product_name}`, spec: [[l.length, l.width, l.height].filter((x) => n(x) > 0).map(Number).join("×"), l.ply ? `${l.ply} ply` : null].filter(Boolean).join(" · "),
+        product: l.product_name, spec: [[l.length, l.width, l.height].filter((x) => n(x) > 0).map(Number).join("×"), l.ply ? `${l.ply} ply` : null].filter(Boolean).join(" · "),
         available: n(l.available), reserved: n(l.reserved), loading: n(l.loading), quality_hold: n(l.quality_hold), damaged: n(l.damaged), returned: n(l.returned_pending),
         on_hand: n(l.on_hand), locations: l.locations, age: Math.round(n(l.age_days)) })), { note: "Age (days) is not summed. Available = received − reserved − loading − dispatched − hold/damaged/returned, from the ledger." });
     }
     if (tab === "fg_ageing") {
       const b = (d: number) => (d < 7 ? "0–7 days" : d < 15 ? "7–15 days" : d < 30 ? "15–30 days" : d < 60 ? "30–60 days" : "Over 60 days");
-      const g = groupLots(inStore, (l) => `${l.customer_name} · ${l.product_code} ${l.product_name} · ${b(n(l.age_days))}`, "customer");
-      const rows = inStore.map((l) => ({ bucket: b(n(l.age_days)), lot: l.receipt_number, customer: l.customer_name, product: `${l.product_code} ${l.product_name}`, job: l.job_number,
+      const g = groupLots(inStore, (l) => `${l.customer_name} · ${l.product_name} · ${b(n(l.age_days))}`, "customer");
+      const rows = inStore.map((l) => ({ bucket: b(n(l.age_days)), lot: l.receipt_number, customer: l.customer_name, product: l.product_name, job: l.job_number,
         received: istDate(l.received_at), age: Math.round(n(l.age_days)), on_hand: n(l.on_hand), available: n(l.available), reserved: n(l.reserved) }))
         .sort((a, c) => c.age - a.age);
       void g;
@@ -75,21 +75,21 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
         num("age", "Age (days)"), num("on_hand", "In store"), num("available", "Available"), num("reserved", "Reserved")], rows, { note: "Oldest stock first. Age is not summed." });
     }
     const g = tab === "fg_customer" ? groupLots(inStore, (l) => l.customer_name, "customer")
-      : tab === "fg_product" ? groupLots(inStore, (l) => `${l.product_code} ${l.product_name}`, "product")
+      : tab === "fg_product" ? groupLots(inStore, (l) => l.product_name, "product")
       : groupLots(lots, (l) => `${l.job_number} · ${l.order_number} · ${l.customer_name}`, "job");
     return out(tab === "fg_customer" ? "Customer-wise FG stock" : tab === "fg_product" ? "Product-wise FG stock" : "Job-wise FG stock", g.cols, g.rows);
   }
 
   if (["order_dispatch", "pending_dispatch", "partial_dispatch"].includes(tab)) {
     const { data } = await supabase.from("v_order_item_dispatch").select("*").order("customer_name").order("order_number").order("line_no").limit(20000);
-    let items = ((data ?? []) as OrderItemDispatchRow[]).filter((i) => matches(f, customerName, { customer_code: i.customer_code, product: `${i.product_code} ${i.product_name}`, order: i.order_number }));
+    let items = ((data ?? []) as OrderItemDispatchRow[]).filter((i) => matches(f, customerName, { customer_code: i.customer_code, product: i.product_name, order: i.order_number }));
     if (tab === "pending_dispatch") items = items.filter((i) => n(i.pending_dispatch) > 0);
     if (tab === "partial_dispatch") items = items.filter((i) => i.dispatch_state === "partially_dispatched");
     const cols = [C("customer", "Customer"), C("order", "Order"), C("po", "Customer PO"), C("product", "Product"), C("due", "Due", "date"), num("ordered", "Ordered"), num("produced", "Produced"),
       num("fg_received", "FG received"), num("available", "FG available"), num("reserved", "Reserved"), num("loaded", "Loaded"), num("dispatched", "Dispatched"), num("pending", "Pending"),
       num("overdue", "Overdue"), C("state", "Dispatch status")];
     return out(tab === "pending_dispatch" ? "Pending dispatch (current)" : tab === "partial_dispatch" ? "Partially dispatched orders (current)" : "Order-wise dispatch (current)", cols,
-      items.map((i) => ({ customer: i.customer_name, order: i.order_number, po: i.customer_po_number, product: `${i.line_no}. ${i.product_code} ${i.product_name}`, due: i.delivery_date,
+      items.map((i) => ({ customer: i.customer_name, order: i.order_number, po: i.customer_po_number, product: `${i.line_no}. ${i.product_name}`, due: i.delivery_date,
         ordered: n(i.ordered_quantity), produced: n(i.production_completed), fg_received: n(i.fg_received), available: n(i.fg_available), reserved: n(i.reserved), loaded: n(i.loaded),
         dispatched: n(i.dispatched), pending: n(i.pending_dispatch), overdue: n(i.overdue_quantity), state: i.dispatch_state.replace("_", " ") })),
       { note: "Dispatched is net of returns. Produced = accepted at the final operation of the order's jobs." });
@@ -98,14 +98,15 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
   if (tab === "stock_ledger" || tab === "daily_dispatch") {
     let q = supabase.from("v_fg_ledger").select("*").gte("transaction_date", startTs(f)).lt("transaction_date", endTs(f)).order("id").limit(50000);
     if (tab === "daily_dispatch") q = q.eq("transaction_type", "DISPATCH").eq("stock_status", "dispatched");
-    const { data } = await q;
-    const rows = ((data ?? []) as (LedgerRow & { customer_code?: string })[]).filter((t) => matches(f, customerName, { customer: t.customer_name, product: `${t.product_code} ${t.product_name}`, job: t.job_number,
+    const [{ data }, locRes] = await Promise.all([q, supabase.from("fg_storage_locations").select("location_code, location_name")]);
+    const locNames: Record<string, string> = Object.fromEntries((locRes.data ?? []).map((l) => [l.location_code, l.location_name]));
+    const rows = ((data ?? []) as (LedgerRow & { customer_code?: string })[]).filter((t) => matches(f, customerName, { customer: t.customer_name, product: t.product_name, job: t.job_number,
       order: t.order_number, dispatch: t.dispatch_number, vehicle: t.vehicle_number }));
     if (tab === "stock_ledger") {
       return out(`Stock movement ledger · ${period}`, [C("when", "When"), C("txn", "Transaction"), C("type", "Type"), C("status", "Stock status"), num("qty", "Quantity"), C("lot", "Lot"),
         C("job", "Job"), C("customer", "Customer"), C("product", "Product"), C("location", "Location"), C("ref", "Dispatch / vehicle / return"), C("by", "By"), C("remarks", "Remarks")],
         rows.map((t) => ({ when: istTime(t.transaction_date), txn: t.transaction_number, type: txnTypeLabel[t.transaction_type] ?? t.transaction_type, status: stockStatusMeta[t.stock_status].label,
-          qty: n(t.quantity), lot: t.receipt_number, job: t.job_number, customer: t.customer_name, product: t.product_name, location: t.location_code,
+          qty: n(t.quantity), lot: t.receipt_number, job: t.job_number, customer: t.customer_name, product: t.product_name, location: locNames[t.location_code] ?? t.location_code,
           ref: [t.dispatch_number, t.vehicle_number, t.return_number].filter(Boolean).join(" · "), by: t.created_by_name, remarks: t.remarks })),
         { total: undefined, note: "Each movement is two lines (− from one status, + into another). Quantities are not totalled across statuses." });
     }

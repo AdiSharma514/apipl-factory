@@ -43,7 +43,7 @@ export function InspectionForm({ grnId, reels, items }: { grnId: string; reels: 
     <div className="space-y-3">
       {reels.length > 0 && <div className="overflow-x-auto">
         <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[800px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Reel ID</th><th className="font-medium">Mill reel</th><th className="font-medium">Material</th>
+          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Reel reference</th><th className="font-medium">Mill reel</th><th className="font-medium">Material</th>
             <th className="text-right font-medium">Net kg</th><th className="w-44 font-medium">Result</th><th className="font-medium">Reason</th></tr></thead>
           <tbody>{reels.map((r) => (
             <tr key={r.id} className="border-b last:border-0">

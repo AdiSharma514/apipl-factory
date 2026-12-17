@@ -39,7 +39,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
             <tr key={String(i.id)} className="border-b last:border-0">
               <td className="px-3 py-2 font-medium"><Link className="text-primary hover:underline" href={`/materials/issues/${i.id}`}>{String(i.issue_number)}</Link></td>
               <td className="text-xs">{istDateTime(i.issue_date)}</td><td>{String(i.job_number ?? "—")}<div className="text-xs text-muted-foreground">{String(i.customer_name ?? "")}</div></td>
-              <td className="text-xs">{i.process_name ? `${i.operation_sequence}. ${i.process_name}` : ""}{i.machine_code ? ` · ${i.machine_code}` : ""}</td>
+              <td className="text-xs">{i.process_name ? `${i.operation_sequence}. ${i.process_name}` : ""}{i.machine_name ? ` · ${i.machine_name}` : ""}</td>
               <td className="max-w-[260px] truncate text-xs" title={String(i.reels ?? "")}>{String(i.reels ?? "")}</td>
               <td className="text-right tabular-nums">{qty(i.issued_qty)}</td><td className="text-right font-medium tabular-nums">{Number(i.open_qty) ? qty(i.open_qty) : "—"}</td>
               <td className="text-xs">{String(i.issued_by_name ?? "")}</td>

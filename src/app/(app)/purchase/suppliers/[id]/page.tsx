@@ -27,7 +27,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
   if (!s) notFound();
   return (
     <div className="mx-auto max-w-[1400px] space-y-4">
-      <PageHeader eyebrow={`Supplier · ${s.supplier_code}`} title={s.supplier_name}
+      <PageHeader eyebrow="Supplier" title={s.supplier_name}
         actions={<Link href="/purchase/suppliers" className="text-sm text-primary hover:underline">All suppliers</Link>} />
       <Panel title="Details" actions={<ActiveBadge active={s.is_active} />}>
         <Facts items={[["Contact", s.contact_person], ["Mobile", s.mobile], ["Email", s.email], ["GSTIN", s.gstin], ["PAN", s.pan],

@@ -315,3 +315,63 @@ begin
   if src not like '%current_production_day%' then raise exception 'inventory_dashboard was not updated'; end if;
   execute src;
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- Names alongside codes in Phase 6 views (columns added at the end)
+-- -----------------------------------------------------------------------------
+create or replace view public.v_grn_items as
+select gi.*, g.grn_number, g.status as grn_status, g.grn_date, g.supplier_id, g.plant_id, m.material_code, m.material_name, mc.is_paper, u.code as unit_code, pi.quantity as po_quantity,
+       pi.gsm as po_gsm, pi.bf as po_bf, pi.reel_width_mm as po_reel_width_mm, loc.location_code, loc.location_name
+  from public.grn_items gi join public.goods_receipts g on g.id = gi.grn_id join public.materials m on m.id = gi.material_id
+  join public.material_categories mc on mc.id = m.category_id left join public.units u on u.id = gi.unit_id
+  join public.purchase_order_items pi on pi.id = gi.po_item_id left join public.rm_storage_locations loc on loc.id = gi.storage_location_id
+ where app_private.can_view_purchase() and public.can_access_plant(g.plant_id);
+create or replace view public.v_grn_reels as
+select r.*, g.grn_number, g.plant_id, m.material_code, loc.location_code, m.material_name, loc.location_name
+  from public.grn_reels r join public.goods_receipts g on g.id = r.grn_id join public.grn_items gi on gi.id = r.grn_item_id
+  join public.materials m on m.id = gi.material_id left join public.rm_storage_locations loc on loc.id = r.storage_location_id
+ where app_private.can_view_purchase() and public.can_access_plant(g.plant_id);
+create or replace view public.v_material_issues as
+select i.*, j.job_number, c.customer_name, o.operation_sequence, pr.process_name, mc.machine_code, cb.full_name as confirmed_by_name,
+       (select count(*) from public.material_issue_items ii where ii.issue_id = i.id) as lines,
+       (select coalesce(sum(ii.quantity), 0) from public.material_issue_items ii where ii.issue_id = i.id) as issued_qty,
+       (select coalesce(sum(app_private.bucket_balance(ii.lot_id, 'floor', ii.id)), 0) from public.material_issue_items ii where ii.issue_id = i.id) as open_qty,
+       (select string_agg(l.lot_number, ', ' order by ii.line_no) from public.material_issue_items ii join public.material_lots l on l.id = ii.lot_id where ii.issue_id = i.id) as reels,
+       mc.machine_name
+  from public.material_issues i
+  left join public.production_jobs j on j.id = i.production_job_id
+  left join public.customers c on c.id = j.customer_id
+  left join public.job_operations o on o.id = i.job_operation_id
+  left join public.processes pr on pr.id = o.process_id
+  left join public.machines mc on mc.id = i.machine_id
+  left join public.profiles cb on cb.id = i.received_confirmed_by
+ where app_private.can_view_materials() and public.can_access_plant(i.plant_id);
+grant select on public.v_grn_items, public.v_grn_reels, public.v_material_issues to authenticated;
+
+-- FG lots list their locations by name
+create or replace view public.v_fg_lots as
+select r.id as fg_receipt_id, r.receipt_number, r.plant_id, r.received_at, r.received_quantity, r.production_job_id, r.sales_order_id, r.order_item_id,
+       r.customer_id, r.product_id, r.spec_key, j.job_number, so.order_number, c.customer_code, c.customer_name,
+       coalesce(p.product_code, 'CUSTOM SHEET') as product_code, coalesce(p.product_name, r.specification->>'description') as product_name,
+       r.specification->>'item_type' as item_type, r.specification->>'ply' as ply,
+       r.specification->>'length' as length, r.specification->>'width' as width, r.specification->>'height' as height,
+       r.specification->>'dimension_unit' as dimension_unit, r.specification->>'board_spec' as board_spec,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'available'), 0) as available,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'reserved'), 0) as reserved,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'loading'), 0) as loading,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'dispatched'), 0) as dispatched,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'quality_hold'), 0) as quality_hold,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'damaged'), 0) as damaged,
+       coalesce(sum(t.quantity) filter (where t.stock_status = 'returned_pending'), 0) as returned_pending,
+       coalesce(sum(t.quantity) filter (where t.stock_status not in ('dispatched')), 0) as on_hand,
+       (select string_agg(distinct l.location_name, ', ') from public.fg_transactions t2 join public.fg_storage_locations l on l.id = t2.storage_location_id
+         where t2.fg_receipt_id = r.id and t2.stock_status not in ('dispatched') group by t2.fg_receipt_id having sum(t2.quantity) <> 0) as locations,
+       round((extract(epoch from (now() - r.received_at)) / 86400)::numeric, 1) as age_days
+  from public.fg_receipts r
+  join public.production_jobs j on j.id = r.production_job_id
+  join public.sales_orders so on so.id = r.sales_order_id
+  join public.customers c on c.id = r.customer_id
+  left join public.products p on p.id = r.product_id
+  left join public.fg_transactions t on t.fg_receipt_id = r.id
+ where r.receipt_status = 'received' and app_private.can_view_fg() and public.can_access_plant(r.plant_id)
+ group by r.id, j.job_number, so.order_number, c.customer_code, c.customer_name, p.product_code, p.product_name;

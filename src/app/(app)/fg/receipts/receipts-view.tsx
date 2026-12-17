@@ -33,7 +33,7 @@ export function ReceiptsView({ rows, receivable, locations, perms }: {
   const manual = receivable.filter((j) => !hasPending.has(j.production_job_id));
   const s = q.trim().toLowerCase();
   const shown = rows.filter((r) => (!status || r.receipt_status === status) && (!s || [r.receipt_number, r.job_number, r.order_number, r.customer_name, r.product_name].some((v) => v?.toLowerCase().includes(s))));
-  const locOpts = locations.map((l) => ({ value: l.id, label: `${l.location_code} — ${l.location_name}` }));
+  const locOpts = locations.map((l) => ({ value: l.id, label: l.location_name }));
 
   return (
     <div className="space-y-6">
@@ -93,7 +93,7 @@ export function ReceiptsView({ rows, receivable, locations, perms }: {
           { id: "rej", header: "Rejected", align: "right", cell: (r) => <span className="text-breakdown">{qty(r.rejected_quantity)}</span>, hideOnMobile: true },
           { id: "qa", header: "QC approved", align: "right", cell: (r) => qty(r.quality_approved_quantity) },
           { id: "hold", header: "Hold", align: "right", cell: (r) => qty(r.hold_quantity), hideOnMobile: true },
-          { id: "loc", header: "Location", cell: (r) => r.location_code ?? "—", hideOnMobile: true },
+          { id: "loc", header: "Location", cell: (r) => locations.find((l) => l.location_code === r.location_code)?.location_name ?? r.location_code ?? "—", hideOnMobile: true },
           { id: "st", header: "Status", cell: (r) => <Badge variant={statusMeta[r.receipt_status].variant} title={r.rejection_reason ?? ""}>{statusMeta[r.receipt_status].label}</Badge> },
           { id: "by", header: "Approved by", cell: (r) => <span className="text-xs">{r.approved_by_name ?? "—"}</span>, hideOnMobile: true },
         ]} />

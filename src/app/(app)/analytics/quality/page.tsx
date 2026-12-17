@@ -7,19 +7,20 @@ import { AnalyticsTable } from "@/components/analytics/table";
 import { KpiCard, LinkTabs, Note, NotAvailable, Panel } from "@/components/analytics/ui";
 import { createClient } from "@/lib/supabase/server";
 import { analyticsQs, parseAnalytics, periodLabel } from "@/lib/analytics/filters";
-import { analytics, loadFilterOptions } from "@/lib/analytics/queries";
+import { analytics, loadFilterOptions, loadNameMaps } from "@/lib/analytics/queries";
 import { fmtPct, fmtQty, rejectionReasonLabels, type FactRow } from "@/lib/analytics/meta";
 import { groupBy, pct, requireAny, sum } from "@/lib/analytics/page";
 import { addDays, fmtDay } from "@/lib/planning/time";
 
 export const metadata: Metadata = { title: "Quality & rejection" };
+type NameMaps = Awaited<ReturnType<typeof loadNameMaps>>;
 const dims = [
-  { id: "machine", label: "Machine-wise", key: (r: FactRow) => r.machine_id, name: (r: FactRow) => `${r.machine_code} — ${r.machine_name}`, filter: "machine" },
+  { id: "machine", label: "Machine-wise", key: (r: FactRow) => r.machine_id, name: (r: FactRow) => r.machine_name, filter: "machine" },
   { id: "process", label: "Process-wise", key: (r: FactRow) => r.process_id, name: (r: FactRow) => r.process_name, filter: "process" },
   { id: "customer", label: "Customer-wise", key: (r: FactRow) => r.customer_id, name: (r: FactRow) => r.customer_name, filter: "customer" },
-  { id: "product", label: "Product-wise", key: (r: FactRow) => r.product_id ?? "custom", name: (r: FactRow) => `${r.product_code} ${r.product_name ?? ""}`.trim(), filter: "product" },
+  { id: "product", label: "Product-wise", key: (r: FactRow) => r.product_id ?? "custom", name: (r: FactRow) => r.product_name ?? r.product_code ?? "Custom sheet", filter: "product" },
   { id: "job", label: "Job-wise", key: (r: FactRow) => r.production_job_id, name: (r: FactRow) => `${r.job_number} · ${r.customer_name}`, filter: "job" },
-  { id: "shift", label: "Shift-wise", key: (r: FactRow) => r.shift_id ?? "none", name: (r: FactRow) => r.shift_code ?? "No shift", filter: "shift" },
+  { id: "shift", label: "Shift-wise", key: (r: FactRow) => r.shift_id ?? "none", name: (r: FactRow, n?: NameMaps) => (r.shift_id && n?.shift.get(r.shift_id)) || r.shift_code || "No shift", filter: "shift" },
 ] as const;
 
 export default async function QualityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -27,19 +28,20 @@ export default async function QualityPage({ searchParams }: { searchParams: Prom
   const f = parseAnalytics(await searchParams, "this_month");
   const dim = dims.find((d) => d.id === f.tab) ?? dims[0];
   const supabase = await createClient();
-  const [facts, reasons, holdRes, rule, options] = await Promise.all([
+  const [facts, reasons, holdRes, rule, options, names] = await Promise.all([
     analytics<FactRow>(supabase, "analytics_production_facts", f),
     analytics<{ reason: string; quantity: number; entries: number | null; rejected_total: number }>(supabase, "analytics_rejection_reasons", f),
     ctx.can("fg.view") ? supabase.from("v_fg_lots").select("quality_hold").gt("quality_hold", 0).limit(5000) : Promise.resolve({ data: null }),
     ctx.can("alerts.view") ? supabase.from("management_alert_rules").select("threshold, min_quantity").eq("alert_type", "high_rejection").maybeSingle() : Promise.resolve({ data: null }),
     loadFilterOptions(supabase, ["machines", "processes", "customers", "products", "jobs", "shifts"]),
+    loadNameMaps(supabase),
   ]);
   const threshold = rule.data ? Number(rule.data.threshold) : 3;
   const gross = sum(facts, (r) => r.gross), rej = sum(facts, (r) => r.rejected), acc = sum(facts, (r) => r.accepted), rwk = sum(facts, (r) => r.rework);
   const hold = holdRes.data ? sum(holdRes.data as { quality_hold: number }[], (r) => r.quality_hold) : null;
   const grouped = [...groupBy(facts, (r) => dim.key(r)).entries()].map(([k, v]) => {
     const g = sum(v, (r) => r.gross), rj = sum(v, (r) => r.rejected);
-    return { name: dim.name(v[0]), href: `/analytics/quality?${analyticsQs(f, { [dim.filter]: k === "none" || k === "custom" ? null : k })}`, gross: g, accepted: sum(v, (r) => r.accepted),
+    return { name: dim.name(v[0], names), href: `/analytics/quality?${analyticsQs(f, { [dim.filter]: k === "none" || k === "custom" ? null : k })}`, gross: g, accepted: sum(v, (r) => r.accepted),
       rejected: rj, rework: sum(v, (r) => r.rework), rej_pct: pct(rj, g, 2), over: (pct(rj, g, 2) ?? 0) > threshold };
   });
   const days: string[] = [];

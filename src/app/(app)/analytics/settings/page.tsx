@@ -10,7 +10,7 @@ export default async function AnalyticsSettingsPage() {
   const ctx = await requireAny(["analytics.configure", "analytics.production"]);
   const supabase = await createClient();
   const [machines, targets, ideals, breaks, shifts] = await Promise.all([
-    supabase.from("machines").select("id, machine_code, machine_name, capacity, capacity_basis, process:processes(process_name)").eq("is_active", true).order("machine_code"),
+    supabase.from("machines").select("id, machine_code, machine_name, capacity, capacity_basis, process:processes(process_name)").eq("is_active", true).order("machine_name"),
     supabase.from("machine_performance_targets").select("*").order("effective_from", { ascending: false }),
     supabase.from("machine_ideal_cycle_times").select("*").order("effective_from", { ascending: false }),
     supabase.from("planned_breaks").select("*").order("start_time"),

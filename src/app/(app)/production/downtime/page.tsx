@@ -18,7 +18,7 @@ export default async function DowntimePage({ searchParams }: { searchParams: Pro
   const [rangeRes, openRes, machinesRes] = await Promise.all([
     supabase.from("v_downtime_entries").select("*").gte("started_at", istDayStart(from).toISOString()).lt("started_at", istDayStart(addDays(to, 1)).toISOString()).order("started_at", { ascending: false }).limit(2000),
     supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at"),
-    supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_code"),
+    supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_name"),
   ]);
   return (
     <div className="mx-auto max-w-[1600px]">

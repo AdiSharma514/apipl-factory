@@ -41,7 +41,7 @@ export default async function FgDashboard() {
   ].map((b) => ({ ...b, qty: lots.filter((l) => b.test(Number(l.age_days))).reduce((s, l) => s + Number(l.on_hand), 0) }));
   const maxB = Math.max(1, ...buckets.map((b) => b.qty));
   const byCustomer = group(lots, (r) => r.customer_name);
-  const byProduct = group(lots, (r) => `${r.product_code} · ${r.product_name}`);
+  const byProduct = group(lots, (r) => r.product_name);
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">

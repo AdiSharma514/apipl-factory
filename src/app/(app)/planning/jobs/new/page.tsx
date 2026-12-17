@@ -33,10 +33,10 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
     return (
       <div className="mx-auto max-w-4xl">
         <PageHeader eyebrow={`Duplicate ${source.job_number}`} title="Choose the order for the repeat job"
-          description={source.product_id ? `The specification and route of ${source.job_number} (${source.product_code}) will be copied. A job must belong to a confirmed order item.` : `The route of ${source.job_number} will be copied; the new sheet keeps its own size and specification.`} />
+          description={source.product_id ? `The specification and route of ${source.job_number} (${source.product_name}) will be copied. A job must belong to a confirmed order item.` : `The route of ${source.job_number} will be copied; the new sheet keeps its own size and specification.`} />
         {candidates.length === 0 ? (
           <Card><CardContent className="text-sm text-muted-foreground">
-            No confirmed order has an open {source.product_id ? `item for ${source.product_code}` : "custom sheet line for this customer"}. Create and confirm the repeat order first, then come back here.{" "}
+            No confirmed order has an open {source.product_id ? `item for ${source.product_name}` : "custom sheet line for this customer"}. Create and confirm the repeat order first, then come back here.{" "}
             <Link className="text-primary hover:underline" href="/planning/orders/new">New order</Link>
           </CardContent></Card>
         ) : (

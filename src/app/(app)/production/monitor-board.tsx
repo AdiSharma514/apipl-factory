@@ -108,8 +108,8 @@ export function MachineCard({ m, canUpdate, onUpdate, compact }: { m: MachineLiv
     <Card className={cn("flex flex-col overflow-hidden border-l-4", info.tile)}>
       <div className="flex items-start justify-between gap-2 px-4 pb-2 pt-3">
         <Link href={`/production/machines/${m.id}`} className="min-w-0 hover:underline">
-          <div className="font-mono text-xs font-semibold text-muted-foreground">{m.machine_code}</div>
           <div className="truncate font-semibold text-navy-900">{m.machine_name}</div>
+          {m.department && <div className="text-xs text-muted-foreground">{m.department}</div>}
         </Link>
         <div className="flex flex-col items-end gap-1">
           <MachineStatusBadge status={m.display_status} />

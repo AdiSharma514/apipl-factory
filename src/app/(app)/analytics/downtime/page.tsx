@@ -7,7 +7,7 @@ import { AnalyticsTable } from "@/components/analytics/table";
 import { KpiCard, Note, Panel } from "@/components/analytics/ui";
 import { createClient } from "@/lib/supabase/server";
 import { analyticsQs, parseAnalytics, periodLabel } from "@/lib/analytics/filters";
-import { analytics, loadFilterOptions } from "@/lib/analytics/queries";
+import { analytics, loadFilterOptions, loadNameMaps } from "@/lib/analytics/queries";
 import { downtimeCategoryLabels, downtimeKindLabels, type DowntimeEvent } from "@/lib/analytics/meta";
 import { groupBy, requireAny, sum } from "@/lib/analytics/page";
 import { addDays, fmtDay, istDate } from "@/lib/planning/time";
@@ -25,10 +25,11 @@ export default async function DowntimeAnalyticsPage({ searchParams }: { searchPa
   await requireAny(["analytics.production", "analytics.control_tower"]);
   const f = parseAnalytics(await searchParams, "this_month");
   const supabase = await createClient();
-  const [events, options, setting] = await Promise.all([
+  const [events, options, setting, names] = await Promise.all([
     analytics<DowntimeEvent>(supabase, "analytics_downtime_events", f),
     loadFilterOptions(supabase, ["machines", "processes", "shifts", "jobs"]),
     supabase.from("application_settings").select("value").eq("key", "analytics.repeat_breakdown_count").is("plant_id", null).maybeSingle(),
+    loadNameMaps(supabase),
   ]);
   const repeatN = Number(setting.data?.value ?? 3) || 3;
   const loss = events.filter((e) => e.kind !== "maintenance");
@@ -41,7 +42,7 @@ export default async function DowntimeAnalyticsPage({ searchParams }: { searchPa
   const byMachine = [...groupBy(loss, (e) => e.machine_id).values()].map((v) => ({ id: v[0].machine_id, code: v[0].machine_code, name: v[0].machine_name, mins: sum(v, (e) => e.minutes_in_period), n: v.filter((e) => e.kind === "breakdown").length }))
     .sort((a, b) => b.mins - a.mins);
   const byProcess = [...groupBy(loss, (e) => e.process_name ?? "No process").entries()].map(([k, v]) => ({ k, mins: sum(v, (e) => e.minutes_in_period) })).sort((a, b) => b.mins - a.mins);
-  const byShift = [...groupBy(loss, (e) => e.shift_code ?? "Not recorded").entries()].map(([k, v]) => ({ k, mins: sum(v, (e) => e.minutes_in_period), n: v.length })).sort((a, b) => b.mins - a.mins);
+  const byShift = [...groupBy(loss, (e) => (e.shift_code && names.shift.get(e.shift_code)) || e.shift_code || "Not recorded").entries()].map(([k, v]) => ({ k, mins: sum(v, (e) => e.minutes_in_period), n: v.length })).sort((a, b) => b.mins - a.mins);
   const days: string[] = [];
   for (let d = f.from; d <= f.to && days.length < 400; d = addDays(d, 1)) days.push(d);
   const dayKey = (e: DowntimeEvent) => e.shift_date ?? istDate(e.started_at);
@@ -58,7 +59,7 @@ export default async function DowntimeAnalyticsPage({ searchParams }: { searchPa
         <KpiCard label="Total downtime" value={mins(total)} tone={total ? "warn" : "good"} hint="Breakdowns and other stoppages (not maintenance) inside production time" />
         <KpiCard label="Breakdowns" value={bds.length} sub={`${bds.filter((e) => e.is_open).length} still open`} />
         <KpiCard label="Average time to repair" value={closedBds.length ? mins(sum(closedBds, (e) => e.total_minutes) / closedBds.length) : "—"} hint="Average duration of closed breakdowns (start → resolved)" />
-        <KpiCard label="Longest breakdown" value={longest ? mins(longest.total_minutes) : "—"} sub={longest ? `${longest.machine_code} · ${longest.downtime_number}` : undefined} />
+        <KpiCard label="Longest breakdown" value={longest ? mins(longest.total_minutes) : "—"} sub={longest ? `${longest.machine_name ?? longest.machine_code} · ${longest.downtime_number}` : undefined} />
         <KpiCard label="Maintenance" value={mins(sum(events.filter((e) => e.kind === "maintenance"), (e) => e.minutes_in_period))} hint="Scheduled maintenance is excluded from planned production time" />
         <KpiCard label="Machines with repeated breakdowns" value={byMachine.filter((m) => m.n >= repeatN).length} sub={`${repeatN}+ breakdowns in the period`} tone={byMachine.some((m) => m.n >= repeatN) ? "bad" : "good"} />
       </div>
@@ -88,9 +89,9 @@ export default async function DowntimeAnalyticsPage({ searchParams }: { searchPa
             { key: "reason", label: "Reason" }, { key: "started", label: "Started", type: "datetime" }, { key: "ended", label: "Ended", type: "datetime" },
             { key: "in_period", label: "In period", type: "minutes" }, { key: "total", label: "Total duration", type: "minutes" }, { key: "shift", label: "Shift" },
             { key: "job", label: "Job" }, { key: "resolution", label: "Resolution" }]}
-          rows={events.map((e) => ({ number: e.downtime_number, href: `/production/downtime?q=${encodeURIComponent(e.downtime_number)}`, machine: e.machine_code, kind: downtimeKindLabels[e.kind] ?? e.kind,
+          rows={events.map((e) => ({ number: e.downtime_number, href: `/production/downtime?q=${encodeURIComponent(e.downtime_number)}`, machine: e.machine_name ?? e.machine_code, kind: downtimeKindLabels[e.kind] ?? e.kind,
             category: e.category ? downtimeCategoryLabels[e.category] ?? e.category : "", reason: e.reason, started: e.started_at, ended: e.ended_at ?? (e.is_open ? "" : null),
-            in_period: e.minutes_in_period, total: e.total_minutes, shift: e.shift_code, job: e.job_number, resolution: e.is_open ? "Open" : e.resolution }))} />
+            in_period: e.minutes_in_period, total: e.total_minutes, shift: (e.shift_code && names.shift.get(e.shift_code)) || e.shift_code, job: e.job_number, resolution: e.is_open ? "Open" : e.resolution }))} />
         <Note>“In period” counts only the part of a breakdown inside the selected period and shifts, minus planned breaks — it reconciles with machine availability. Total duration is the full repair time.</Note>
       </Panel>
     </div>
