@@ -9,6 +9,7 @@ import {
   Layers,
   PackageCheck,
   Truck,
+  ShoppingCart,
   BarChart3,
   Database,
   Users,
@@ -87,10 +88,25 @@ export const navigation: NavItem[] = [
     ],
   },
   {
+    title: "Purchase",
+    icon: ShoppingCart,
+    children: [
+      { title: "Purchase Indents", href: "/purchase/indents", permission: "indent.create|purchase.view|purchase.manage|purchase.approve" },
+      { title: "Purchase Orders", href: "/purchase/orders", permission: "purchase.view|purchase.manage|grn.manage|purchase.approve" },
+      { title: "Goods Receipts (GRN)", href: "/purchase/grn", permission: "purchase.view|purchase.manage|grn.manage|purchase.approve" },
+      { title: "Suppliers", href: "/purchase/suppliers", permission: "purchase.view|purchase.manage|grn.manage|purchase.approve" },
+    ],
+  },
+  {
     title: "Raw Materials",
     icon: Boxes,
     children: [
-      { title: "Material Stock", href: "/materials", permission: "materials.view|materials.manage|analytics.materials", exact: true },
+      { title: "Material Stock", href: "/materials", permission: "materials.view|materials.manage|analytics.materials|materials.issue|materials.confirm", exact: true },
+      { title: "Paper Reels", href: "/materials/reels", permission: "materials.view|materials.manage|materials.issue|materials.confirm" },
+      { title: "Issue to Production", href: "/materials/issues", permission: "materials.issue|materials.confirm|materials.view" },
+      { title: "Inventory Ledger", href: "/materials/ledger", permission: "materials.view|materials.manage|materials.issue" },
+      { title: "Stock Adjustments", href: "/materials/adjustments", permission: "materials.manage|materials.approve" },
+      { title: "Material Setup", href: "/materials/setup", permission: "materials.manage" },
     ],
   },
   {
