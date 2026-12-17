@@ -19,7 +19,7 @@ export const presets: { id: Preset; label: string }[] = [
 /** Filter keys carried in the URL → database filter names */
 export const filterKeys = {
   machine: "machine_id", process: "process_id", shift: "shift_id", customer: "customer_id", product: "product_id", job: "job_id",
-  vehicle: "vehicle_id", transporter: "transporter_id", category: "category", material: "material_id",
+  vehicle: "vehicle_id", transporter: "transporter_id", category: "category", material: "material_id", supplier: "supplier_id",
 } as const;
 export type FilterKey = keyof typeof filterKeys;
 

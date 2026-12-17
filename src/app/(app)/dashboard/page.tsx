@@ -14,6 +14,7 @@ import type { DowntimeRow, MachineLive, MachineStatusCode, WipRow } from "@/lib/
 import { todayIst } from "@/lib/planning/time";
 import { cn, timeAgo } from "@/lib/utils";
 import { DashboardLive } from "./live";
+import { InventorySection } from "./inventory-section";
 import { loadDispatchKpis } from "@/lib/fg/queries";
 import type { LoadingSessionRow } from "@/lib/fg/types";
 
@@ -294,6 +295,8 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {["materials.view", "materials.manage", "purchase.view", "analytics.materials"].some((p) => ctx.can(p)) && <InventorySection />}
 
       {activity.data && (
         <Card>
