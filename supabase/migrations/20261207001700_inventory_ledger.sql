@@ -373,7 +373,7 @@ declare j public.production_jobs%rowtype;
 begin
   select * into j from public.production_jobs where id = p_job;
   if not found or j.plant_id <> p_plant then raise exception 'Select the production job the material is for.'; end if;
-  if j.status in ('draft', 'cancelled') then raise exception 'Job % is % — material cannot be issued to it.', j.job_number, replace(j.status::text, '_', ' '); end if;
+  if j.status in ('draft', 'ready_for_planning', 'cancelled') then raise exception 'Job % is % — material is issued to released (planned) jobs only.', j.job_number, replace(j.status::text, '_', ' '); end if;
   return j;
 end;
 $$;

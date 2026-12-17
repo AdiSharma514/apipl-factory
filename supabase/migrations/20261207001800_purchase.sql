@@ -307,6 +307,15 @@ returns text language sql stable security definer set search_path = '' as $$
   select coalesce((select value #>> '{}' from public.application_settings where key = 'company.state' and plant_id is null limit 1), 'Rajasthan');
 $$;
 
+create or replace function public.purchase_settings()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('company_state', app_private.company_state(),
+    'over_receipt_tolerance_pct', app_private.setting_num('purchase.over_receipt_tolerance_pct', 0),
+    'reel_width_tolerance_mm', app_private.setting_num('inventory.reel_width_tolerance_mm', 150),
+    'slow_moving_days', app_private.setting_num('inventory.slow_moving_days', 90))
+  where public.current_role_code() is not null;
+$$;
+
 -- -----------------------------------------------------------------------------
 -- Supplier commands
 -- -----------------------------------------------------------------------------
@@ -1288,7 +1297,7 @@ grant execute on function
   public.job_material_requirement(uuid), public.save_supplier(uuid, jsonb), public.record_supplier_payment(jsonb), public.cancel_supplier_payment(uuid, text),
   public.save_indent(uuid, jsonb, jsonb), public.indent_action(uuid, text, text), public.save_purchase_order(uuid, jsonb, jsonb, text), public.po_action(uuid, text, text),
   public.approve_excess_receipt(uuid, numeric, text), public.save_grn(uuid, jsonb, jsonb), public.receive_grn(uuid), public.inspect_grn(uuid, jsonb),
-  public.cancel_grn(uuid, text), public.inventory_dashboard()
+  public.cancel_grn(uuid, text), public.inventory_dashboard(), public.purchase_settings()
 to authenticated;
 revoke execute on function
   public.save_material_category(uuid, jsonb), public.save_rm_location(uuid, jsonb), public.set_lot_quality(uuid, text, text),
@@ -1297,7 +1306,7 @@ revoke execute on function
   public.job_material_requirement(uuid), public.save_supplier(uuid, jsonb), public.record_supplier_payment(jsonb), public.cancel_supplier_payment(uuid, text),
   public.save_indent(uuid, jsonb, jsonb), public.indent_action(uuid, text, text), public.save_purchase_order(uuid, jsonb, jsonb, text), public.po_action(uuid, text, text),
   public.approve_excess_receipt(uuid, numeric, text), public.save_grn(uuid, jsonb, jsonb), public.receive_grn(uuid), public.inspect_grn(uuid, jsonb),
-  public.cancel_grn(uuid, text), public.inventory_dashboard()
+  public.cancel_grn(uuid, text), public.inventory_dashboard(), public.purchase_settings()
 from anon, public;
 revoke execute on all functions in schema app_private from public, anon, authenticated;
 grant execute on function app_private.can_view_planning(), app_private.can_view_production(), app_private.can_view_fg(), app_private.ist_today(),
