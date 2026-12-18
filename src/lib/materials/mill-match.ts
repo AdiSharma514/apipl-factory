@@ -22,14 +22,17 @@ const FILLER = new Set(["paper", "papers", "mill", "mills", "pvt", "private", "l
 // words that say little on their own: a name reduced to only these is never merged automatically
 const GENERIC = new Set(["india", "indian", "bharat", "hindustan", "national", "new", "shree", "shri", "sri", "om", "jai", "jay", "maa", "ma", "guru", "global", "royal", "star", "super", "best", "a", "b", "s"]);
 
+const words = (name: string) => name.toLowerCase().replace(/[&$]/g, " and ").replace(/m\/s\.?/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
 export function millTokens(name: string): string[] {
-  return name.toLowerCase().replace(/&/g, " and ").replace(/m\/s\.?/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/)
-    .filter((t) => t && !FILLER.has(t)).map((t) => (t.length > 4 && t.endsWith("s") && !t.endsWith("ss") ? t.slice(0, -1) : t));
+  return words(name).filter((t) => !FILLER.has(t));
 }
-/** exact name: letters and digits only (spaces, dots, brackets and case ignored) */
-const exactKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** the short key is safe to merge on its own only when it still says who the mill is */
-const strongKey = (name: string) => { const t = millTokens(name); return t.join("").length >= 5 && t.some((x) => !GENERIC.has(x)); };
+// "papers" = "paper", "pvt. ltd." = "private limited" … for comparing whole names
+const SAME: Record<string, string> = { papers: "paper", mills: "mill", boards: "board", limited: "ltd", private: "pvt", industry: "industries", inds: "industries", ind: "industries",
+  product: "products", company: "co", corporation: "corp", enterprise: "enterprises", "&": "and" };
+/** whole name with spelling of the common words evened out: "UMA KRAFT PAPERS PVT. LTD." = "Uma Kraft Paper Private Limited" */
+const exactKey = (name: string) => words(name).map((w) => SAME[w] ?? w).join("");
+/** the short key is safe to merge on its own only when it still says who the mill is ("aten", "genus", not "om" or "india") */
+const strongKey = (name: string) => { const t = millTokens(name); return t.join("").length >= 4 && t.some((x) => !GENERIC.has(x) && x.length >= 3); };
 /** key used to merge automatically */
 export const millGroupKey = (name: string) => (strongKey(name) ? millKey(name) : `=${exactKey(name)}`);
 /** "Jay Somnath Paper Mills Pvt. Ltd." → "jaysomnath" */
@@ -56,6 +59,8 @@ export function doubtReason(a: string, b: string): string | null {
   if (soundKey(ka) === soundKey(kb)) return "spelt differently";
   const [s, l] = ka.length <= kb.length ? [ka, kb] : [kb, ka];
   if (s.length >= 4 && l.startsWith(s)) return "one name is the start of the other";
+  const [ss, sl] = [soundKey(s), soundKey(l)];
+  if (ss.length >= 5 && sl.startsWith(ss)) return "spelt differently";
   if (l.length >= 5 && 1 - lev(ka, kb) / l.length >= 0.8) return "very similar spelling";
   const ini = (n: string) => millTokens(n).map((t) => t[0]).join("");
   const ta = millTokens(a), tb = millTokens(b);

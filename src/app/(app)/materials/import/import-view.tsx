@@ -20,7 +20,7 @@ type Result = { imported: number; kg: number; materials_created: number; supplie
   renumbered: { label: string; reel: string; sheet: string }[]; next_number: string };
 type Row = ParsedReel & { assign_new_number?: boolean };
 const rid = (r: ParsedReel) => `${r.sheet}#${r.row}`;
-const BATCH = 250;
+const BATCH = 100;
 const groupKey = (r: ParsedReel) => `${r.paper_kind ?? ""}|${r.bf ?? ""}`;
 const groupLabel = (k: string) => { const [kind, bf] = k.split("|"); return `${bf ? `${bf} BF` : "No BF"} ${kind}`.trim(); };
 const shortDate = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");

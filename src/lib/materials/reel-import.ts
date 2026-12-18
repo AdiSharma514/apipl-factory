@@ -57,7 +57,7 @@ function date(v: unknown): string | null {
     const d = new Date(Math.round((v - 25569) * 86400000));
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   }
-  const m = text(v).match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/); // dd/mm/yyyy as written in India
+  const m = text(v).match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\.?$/); // dd/mm/yyyy or dd.mm.yyyy. as written in India
   if (!m) return null;
   const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3].length === 2 ? `20${m[3]}` : m[3]);
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
@@ -88,12 +88,18 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
     const cols = new Map<Col, number>();
     for (let r = 1; r <= Math.min(20, ws.rowCount) && !headerRow; r++) {
       const row = ws.getRow(r);
+      const above = r > 1 ? ws.getRow(r - 1) : null;
       const found = new Map<Col, number>();
-      row.eachCell({ includeEmpty: false }, (c, ci) => {
-        const t = text(cellValue(c.value));
-        if (!t) return;
+      // headings are often split over two rows ("PURCHESE REEL" above "WT."), so read each column's two cells together
+      const width = Math.max(row.cellCount, above?.cellCount ?? 0);
+      for (let ci = 1; ci <= width; ci++) {
+        const own = text(cellValue(row.getCell(ci).value));
+        if (!own) continue;
+        const up = above ? text(cellValue(above.getCell(ci).value)) : "";
+        // a title row merged across the sheet is not a heading
+        const t = up && !/reel\s*stock|aditi/i.test(up) ? `${up} ${own}` : own;
         for (const [k, re] of HEADERS) if (!found.has(k) && re.test(t)) { found.set(k, ci); break; }
-      });
+      }
       if (found.has("reel")) { headerRow = r; found.forEach((v, k) => cols.set(k, v)); }
     }
     if (!headerRow) { sheets.push({ name: ws.name, kind, bf: sheetBf, used: false, reason: "no REEL NO. heading found", rows: 0 }); continue; }
@@ -104,7 +110,8 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
       const get = (k: Col) => (cols.has(k) ? cellValue(row.getCell(cols.get(k)!).value) : null);
       const rawReel = get("reel");
       // filler rows of dots / dashes and blank cells count as "no reel number"
-      const reel = /[0-9A-Z]/i.test(text(rawReel)) ? reelNumber(rawReel, prefix) : "";
+      // reel numbers always have digits: "TOTAL", "Total" and rows of dots are not reels
+      const reel = /[0-9]/.test(text(rawReel)) ? reelNumber(rawReel, prefix) : "";
       const purchased = num(get("purchase")), issued = num(get("issue"));
       let balance = num(get("balance"));
       if (balance === null && purchased !== null) balance = Math.round((purchased - (issued ?? 0)) * 1000) / 1000;
