@@ -34,7 +34,7 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
     fields = [
       { name: "material_name", label: "Name", type: "text", required: true, defaultValue: s(r?.material_name) },
       { name: "unit_id", label: "Unit", type: "select", options: units, defaultValue: s(r?.unit_id ?? c.default_unit_id) },
-      ...(paper ? [{ name: "paper_kind", label: "Paper type", type: "select" as const, options: [...PAPER_KINDS], defaultValue: s(r?.paper_kind), help: "SK = Semi Kraft, VK = Virgin Kraft" },
+      ...(paper ? [{ name: "paper_kind", label: "Paper type", type: "select" as const, options: [...PAPER_KINDS], defaultValue: s(r?.paper_kind), help: "SK = Semi Kraft, VK = Virgin Kraft, LWC (no BF)" },
         { name: "gsm", label: "GSM", type: "number" as const, required: true, defaultValue: s(r?.gsm) }, { name: "bf", label: "BF", type: "number" as const, defaultValue: s(r?.bf) },
         { name: "paper_grade", label: "Paper grade", type: "text" as const, defaultValue: s(r?.paper_grade) }] : []),
       ...attrs.map((k) => ({ name: `attr_${k}`, label: k.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()), type: "text" as const, defaultValue: s(av[k]) })),

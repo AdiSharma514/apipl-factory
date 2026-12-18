@@ -8,12 +8,12 @@ import ExcelJS from "exceljs";
  * Summary sheets ("TOTAL BF WISE…", "Total paper") are ignored.
  */
 export type ParsedReel = {
-  sheet: string; row: number; reel_number: string; paper_kind: "SK" | "VK" | null; gsm: number | null; bf: number | null; width_in: number | null;
+  sheet: string; row: number; reel_number: string; paper_kind: "SK" | "VK" | "LWC" | null; gsm: number | null; bf: number | null; width_in: number | null;
   received_date: string | null; mill: string | null; purchased_kg: number | null; issued_kg: number | null; balance_kg: number | null; remarks: string | null;
   /** why the row will not be imported (empty = will be imported) */
   skip: string | null; warning: string | null;
 };
-export type ParsedSheet = { name: string; kind: "SK" | "VK" | null; bf: number | null; used: boolean; reason?: string; rows: number };
+export type ParsedSheet = { name: string; kind: "SK" | "VK" | "LWC" | null; bf: number | null; used: boolean; reason?: string; rows: number };
 export type ParsedWorkbook = { sheets: ParsedSheet[]; reels: ParsedReel[] };
 
 const SHEET_RE = /(\d{2})\s*-?\s*BF\s*-?\s*(SK|VK)\b/i;
@@ -80,9 +80,10 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
   const reels: ParsedReel[] = [];
 
   for (const ws of wb.worksheets) {
-    const sm = ws.name.match(SHEET_RE);
-    if (!sm) { sheets.push({ name: ws.name, kind: null, bf: null, used: false, reason: "summary sheet — not a BF / SK / VK sheet", rows: 0 }); continue; }
-    const kind = sm[2].toUpperCase() as "SK" | "VK", sheetBf = Number(sm[1]);
+    const sm = ws.name.match(SHEET_RE) ?? (/^\s*LWC\s*$/i.test(ws.name) ? ["LWC", "", "LWC"] : null);
+    if (!sm) { sheets.push({ name: ws.name, kind: null, bf: null, used: false, reason: "summary sheet — not a BF / SK / VK / LWC sheet", rows: 0 }); continue; }
+    // LWC paper has no BF worth keeping
+    const kind = sm[2].toUpperCase() as "SK" | "VK" | "LWC", sheetBf = kind === "LWC" ? null : Number(sm[1]);
     // header row: the first row (in the top 20) that has a "REEL NO." heading
     let headerRow = 0;
     const cols = new Map<Col, number>();
@@ -115,7 +116,7 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
       const purchased = num(get("purchase")), issued = num(get("issue"));
       let balance = num(get("balance"));
       if (balance === null && purchased !== null) balance = Math.round((purchased - (issued ?? 0)) * 1000) / 1000;
-      const gsm = num(get("gsm")), bf = num(get("bf")) ?? sheetBf, width = num(get("size"));
+      const gsm = num(get("gsm")), bf = kind === "LWC" ? null : num(get("bf")) ?? sheetBf, width = num(get("size"));
       const dateV = get("date"), mill = text(get("mill")) || null;
       // total / blank rows have no reel number
       if (!reel) {

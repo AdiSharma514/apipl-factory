@@ -194,6 +194,14 @@ select pt.check('clashing label: reel imported under the next free number, clash
   pt.val(:SK::uuid, $q$select public.import_opening_reels(jsonb_build_object('rows', jsonb_build_array(
     jsonb_build_object('reel_number', 'AP-27588', 'assign_new_number', true, 'gsm', 100, 'bf', 16, 'paper_kind', 'SK', 'balance_kg', 210, 'sheet', '16 BF SK')))) -> 'renumbered' -> 0 ->> 'reel'$q$) = 'AP-46004');
 select pt.check('clash noted in the reel history', exists (select 1 from public.material_transactions t join public.material_lots l on l.id = t.lot_id where l.lot_number = 'AP-46004' and t.reason like '%label AP-27588 was already used%'));
+select pt.check('LWC reel imported as LWC without BF, its own material, rate from "LWC|"',
+  pt.val(:SK::uuid, $q$select public.import_opening_reels(jsonb_build_object('rates', '{"LWC|": 52}'::jsonb, 'rows', jsonb_build_array(
+    jsonb_build_object('reel_number', 'AP-17940', 'paper_kind', 'LWC', 'gsm', 230, 'bf', 18, 'width_in', 46, 'balance_kg', 300, 'purchased_kg', 712, 'sheet', 'LWC')))) ->> 'imported'$q$) = '1');
+select pt.check('LWC reel stored: type LWC, BF empty, rate 52', (select paper_kind = 'LWC' and bf is null and rate = 52 and original_weight = 712 from public.material_lots where lot_number = 'AP-17940')
+  and exists (select 1 from public.materials where material_name = 'Kraft 230 GSM LWC' and paper_kind = 'LWC' and bf is null));
+select pt.ok('material can be set to LWC', :SK::uuid, $q$select public.save_material(null, '{"material_name": "LWC 180", "category": "kraft_paper", "gsm": 180, "paper_kind": "lwc"}')$q$);
+select pt.check('LWC material saved', (select paper_kind from public.materials where material_name = 'LWC 180') = 'LWC');
+select pt.check('other paper types still refused', pt.try($q$update public.materials set paper_kind = 'XX' where material_name = 'LWC 180'$q$) like '%paper_kind_check%');
 \set QUIET off
 select n, case when passed then 'PASS' else 'FAIL' end as result, name, left(coalesce(detail, ''), 110) as detail from pt.results order by n;
 select count(*) filter (where passed) as passed, count(*) filter (where not passed) as failed from pt.results;

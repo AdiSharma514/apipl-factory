@@ -22,7 +22,7 @@ type Row = ParsedReel & { assign_new_number?: boolean };
 const rid = (r: ParsedReel) => `${r.sheet}#${r.row}`;
 const BATCH = 100;
 const groupKey = (r: ParsedReel) => `${r.paper_kind ?? ""}|${r.bf ?? ""}`;
-const groupLabel = (k: string) => { const [kind, bf] = k.split("|"); return `${bf ? `${bf} BF` : "No BF"} ${kind}`.trim(); };
+const groupLabel = (k: string) => { const [kind, bf] = k.split("|"); return kind === "LWC" ? "LWC" : `${bf ? `${bf} BF` : "No BF"} ${kind}`.trim(); };
 const shortDate = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 
 export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel: string | null }) {
@@ -170,7 +170,7 @@ export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel
       <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_260px_auto] md:items-end">
         <div><Label htmlFor="reel-file">Excel reel register (.xlsx)</Label>
           <Input id="reel-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setSheets(null); setReels([]); }} />
-          <p className="mt-1 text-xs text-muted-foreground">Sheets named like “16 BF SK”, “18BF VK”, “25 BF VK” are read (SK = Semi Kraft, VK = Virgin Kraft). Total sheets are ignored.</p></div>
+          <p className="mt-1 text-xs text-muted-foreground">Sheets named like “16 BF SK”, “18BF VK”, “25 BF VK” and the “LWC” sheet are read (SK = Semi Kraft, VK = Virgin Kraft; LWC has no BF). Total sheets are ignored.</p></div>
         <div><Label>Put reels in</Label><NativeSelect aria-label="Store location" value={loc} onChange={(e) => setLoc(e.target.value)}>{locations.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</NativeSelect></div>
         <Button onClick={read} disabled={reading || !file}>{reading ? <Loader2 className="animate-spin" /> : <Upload />} Read file</Button>
       </div>
