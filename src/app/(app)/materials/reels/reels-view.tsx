@@ -15,10 +15,10 @@ import { fmtInches, paperKindName } from "@/lib/units";
 type R = Record<string, unknown> & { id: string };
 const uniq = (rows: R[], k: string) => [...new Set(rows.map((r) => String(r[k] ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en-IN", { numeric: true }));
 
-export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApprove }: { rows: R[]; initialMaterial: string; initial?: { kind?: string; gsm?: string; bf?: string }; canHold: boolean; canApprove: boolean }) {
+export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApprove }: { rows: R[]; initialMaterial: string; initial?: { kind?: string; gsm?: string; bf?: string; status?: string }; canHold: boolean; canApprove: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [f, setF] = useState({ material: initialMaterial, kind: initial.kind ?? "", gsm: initial.gsm ?? "", bf: initial.bf ?? "", wmin: "", wmax: "", supplier: "", location: "", status: "in_stock", age: "" });
+  const [f, setF] = useState({ material: initialMaterial, kind: initial.kind ?? "", gsm: initial.gsm ?? "", bf: initial.bf ?? "", wmin: "", wmax: "", supplier: "", location: "", status: initial.status ?? "in_stock", age: "" });
   const [hold, setHold] = useState<{ row: R; to: string } | null>(null);
   const opts = useMemo(() => ({ gsm: uniq(rows, "gsm"), bf: uniq(rows, "bf"), supplier: uniq(rows, "supplier_name"), location: uniq(rows, "location_name"),
     material: [...new Map(rows.map((r) => [String(r.material_id), String(r.material_name)])).entries()] }), [rows]);
@@ -68,7 +68,11 @@ export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApp
         <Input className="w-28" type="number" placeholder='Width to "' value={f.wmax} onChange={(e) => set("wmax", e.target.value)} aria-label="Width to (inches)" />
         <NativeSelect className="w-44" value={f.supplier} onChange={(e) => set("supplier", e.target.value)}><option value="">All suppliers</option>{opts.supplier.map((v) => <option key={v}>{v}</option>)}</NativeSelect>
         <NativeSelect className="w-40" value={f.location} onChange={(e) => set("location", e.target.value)}><option value="">All locations</option>{opts.location.map((v) => <option key={v}>{v}</option>)}</NativeSelect>
-        <NativeSelect className="w-44" value={f.status} onChange={(e) => set("status", e.target.value)} aria-label="Status"><option value="in_stock">In stock (all)</option><option value="">Everything</option>
+        <NativeSelect className="w-44" value={f.status} onChange={(e) => {
+          // the page loads only the reels of the chosen status: ask the server for the new list
+          const v = e.target.value; set("status", v);
+          const u = new URL(window.location.href); u.searchParams.set("status", v); router.replace(`${u.pathname}?${u.searchParams}`);
+        }} aria-label="Status"><option value="in_stock">In stock (all)</option><option value="">Everything</option>
           {Object.entries(reelStatus).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}</NativeSelect>
         <NativeSelect className="w-36" value={f.age} onChange={(e) => set("age", e.target.value)} aria-label="Age"><option value="">Any age</option><option value="30">Older than 30 days</option><option value="60">Older than 60 days</option><option value="90">Older than 90 days</option><option value="180">Older than 180 days</option></NativeSelect>
       </div>

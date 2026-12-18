@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadCalcSettings } from "@/lib/corrugation/settings";
 import { loadMachines, loadOperators } from "@/lib/planning/queries";
 import { PlanReview, type DbItem, type DbSize } from "./plan-review";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Corrugation Plan" };
 
@@ -15,14 +16,14 @@ export default async function CorrugationPlanPage({ params }: { params: Promise<
   const supabase = await createClient();
   const { data: plan } = await supabase.from("corrugation_plans").select("*").eq("id", id).maybeSingle();
   if (!plan) notFound();
-  const { data: items } = await supabase.from("corrugation_plan_items").select("*").eq("plan_id", id).order("serial_no");
+  const { data: items } = await allRows(supabase.from("corrugation_plan_items").select("*").eq("plan_id", id).order("serial_no").order("id"));
   const itemIds = (items ?? []).map((i) => i.id as string);
   const [{ data: sizes }, settings, { data: customers }, { data: products }, { data: jobs }, machines, operators] = await Promise.all([
     itemIds.length ? supabase.from("corrugation_plan_sizes").select("*").in("item_id", itemIds).order("line_no") : Promise.resolve({ data: [] }),
     loadCalcSettings(supabase),
-    supabase.from("customers").select("id, customer_code, customer_name, contact_person, mobile, gst_number").eq("is_active", true).order("customer_name"),
-    supabase.from("products").select("id, product_code, product_name, customer_id, length, width, height, ply, product_type, dimension_unit, gsm_config").eq("is_active", true).order("product_name"),
-    supabase.from("v_production_jobs").select("id, job_number, product_id, customer_id, planned_quantity, status, sales_order_id, order_number").order("job_number", { ascending: false }).limit(2000),
+    allRows(supabase.from("customers").select("id, customer_code, customer_name, contact_person, mobile, gst_number").eq("is_active", true).order("customer_name").order("id")),
+    allRows(supabase.from("products").select("id, product_code, product_name, customer_id, length, width, height, ply, product_type, dimension_unit, gsm_config").eq("is_active", true).order("product_name").order("id")),
+    allRows(supabase.from("v_production_jobs").select("id, job_number, product_id, customer_id, planned_quantity, status, sales_order_id, order_number").order("job_number", { ascending: false }).order("id"), 2000),
     loadMachines(supabase),
     loadOperators(supabase),
   ]);

@@ -6,6 +6,7 @@ import { parsePlanXlsx } from "@/lib/corrugation/parse-xlsx";
 import { buildPlanPayload, type CustomerRef } from "@/lib/corrugation/payload";
 import type { ParsedPlan } from "@/lib/corrugation/types";
 import type { ActionResult } from "@/lib/planning/types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export type PlanPayload = ReturnType<typeof buildPlanPayload>;
 
@@ -30,7 +31,7 @@ export async function readPlanningSheet(form: FormData): Promise<ActionResult<{ 
     return { ok: false, error: `Could not read the file: ${(e as Error).message}` };
   }
   const supabase = await createClient();
-  const { data: customers } = await supabase.from("customers").select("id, customer_name, customer_code").eq("is_active", true);
+  const { data: customers } = await allRows(supabase.from("customers").select("id, customer_name, customer_code").eq("is_active", true).order("id"));
   return { ok: true, data: { parsed, payload: buildPlanPayload(parsed, { fileName: file.name, customers: (customers ?? []) as CustomerRef[] }) } };
 }
 

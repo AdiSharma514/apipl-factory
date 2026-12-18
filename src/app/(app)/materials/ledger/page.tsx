@@ -7,6 +7,7 @@ import { AnalyticsTable } from "@/components/analytics/table";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { ledgerTypeLabels, todayIst } from "@/lib/purchase/meta";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Inventory ledger" };
 
@@ -16,11 +17,11 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const to = sp.to || todayIst();
   const from = sp.from || new Date(new Date(`${to}T12:00:00+05:30`).getTime() - 30 * 86400000).toISOString().slice(0, 10);
   const supabase = await createClient();
-  let q = supabase.from("v_inventory_ledger").select("*").gte("txn_date", `${from}T00:00:00+05:30`).lte("txn_date", `${to}T23:59:59.999+05:30`).order("transaction_id", { ascending: false }).limit(5000);
+  let q = supabase.from("v_inventory_ledger").select("*").gte("txn_date", `${from}T00:00:00+05:30`).lte("txn_date", `${to}T23:59:59.999+05:30`).order("transaction_id", { ascending: false });
   if (sp.material) q = q.eq("material_id", sp.material);
   if (sp.type) q = q.eq("txn_type", sp.type);
   if (sp.reel) q = q.ilike("lot_number", `%${sp.reel}%`);
-  const [{ data }, { data: mats }] = await Promise.all([q, supabase.from("materials").select("id, material_code, material_name").order("material_code")]);
+  const [{ data }, { data: mats }] = await Promise.all([allRows(q, 5000), allRows(supabase.from("materials").select("id, material_code, material_name").order("material_code").order("id"))]);
   return (
     <div className="mx-auto max-w-[1700px]">
       <PageHeader eyebrow="Inventory" title="Inventory ledger"

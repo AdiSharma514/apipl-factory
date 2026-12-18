@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { kindOrder, mmToInches } from "@/lib/units";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /**
  * Reel stock summary in the factory's sheet layout: one block per GSM / BF / type
@@ -20,9 +21,9 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export async function buildStockSummary(supabase: SupabaseClient, f: SummaryFilters) {
   let q = supabase.from("v_material_lots").select("id, gsm, bf, reel_size_mm, paper_type, stock_balance, original_weight, quality_status, storage_location_id, location_name")
-    .eq("is_paper", true).neq("quality_status", "rejected").limit(50000);
+    .eq("is_paper", true).neq("quality_status", "rejected").order("id");
   if (f.location) q = q.eq("storage_location_id", f.location);
-  const { data } = await q;
+  const { data } = await allRows(q, 50000);
   const rows = ((data ?? []) as Record<string, unknown>[]).filter((l) => l.gsm !== null)
     .filter((l) => !f.kind || String(l.paper_type ?? "") === f.kind)
     .filter((l) => !f.bf || Number(l.bf) === Number(f.bf))

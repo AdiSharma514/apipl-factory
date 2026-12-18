@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { parseReelWorkbook, type ParsedWorkbook } from "@/lib/materials/reel-import";
 import { groupMills, type MillGroup } from "@/lib/materials/mill-match";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /** Reads the uploaded Excel reel register. Nothing is saved here — the store checks the preview first. */
 export async function readReelWorkbook(form: FormData): Promise<{ ok: true; data: ParsedWorkbook & { existing: string[]; mills: MillGroup[] } } | { ok: false; error: string }> {
@@ -28,7 +29,7 @@ export async function readReelWorkbook(form: FormData): Promise<{ ok: true; data
     // numbers already in the system, and numbers used twice in the file, are shown as collisions for the store to decide
     if (!parsed.reels.length) return { ok: false, error: "No reels were found. The sheets must be named like “16 BF SK” or “18BF VK” and have a REEL NO. column." };
     // mill names typed differently for the same mill: grouped, doubtful ones are asked in the preview
-    const { data: sups } = await supabase.from("suppliers").select("id, supplier_name").eq("is_active", true);
+    const { data: sups } = await allRows(supabase.from("suppliers").select("id, supplier_name").eq("is_active", true).order("id"));
     const mills = groupMills(parsed.reels.filter((r) => !r.skip && r.mill).map((r) => r.mill!), (sups ?? []).map((x) => ({ id: String(x.id), name: String(x.supplier_name) })));
     return { ok: true, data: { ...parsed, existing, mills } };
   } catch {

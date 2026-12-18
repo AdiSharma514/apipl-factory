@@ -1,16 +1,17 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
 import type { MaterialOpt } from "@/components/purchase/indent-form";
+import { allRows } from "@/lib/supabase/all-rows";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /** Pick lists for purchase forms (each list is filtered by the database to what the user may see). */
 export async function purchaseOptions(supabase: Db) {
   const [mats, cats, units, sups, jobs, locs] = await Promise.all([
-    supabase.from("v_materials").select("id, material_code, material_name, category_id, unit_id, is_paper, gsm, bf, reel_size_mm").eq("is_active", true).order("material_code"),
+    allRows(supabase.from("v_materials").select("id, material_code, material_name, category_id, unit_id, is_paper, gsm, bf, reel_size_mm").eq("is_active", true).order("material_code").order("id")),
     supabase.from("material_categories").select("id, name, is_paper").eq("is_active", true).order("sort_order"),
     supabase.from("units").select("id, code, name").eq("is_active", true).order("code"),
-    supabase.from("suppliers").select("id, supplier_code, supplier_name, state, payment_terms").eq("is_active", true).order("supplier_name"),
+    allRows(supabase.from("suppliers").select("id, supplier_code, supplier_name, state, payment_terms").eq("is_active", true).order("supplier_name").order("id")),
     supabase.from("v_production_jobs").select("id, job_number, customer_name").not("status", "in", "(cancelled,completed)").order("job_number", { ascending: false }).limit(300),
     supabase.from("rm_storage_locations").select("id, location_code, location_name").eq("is_active", true).order("location_code"),
   ]);

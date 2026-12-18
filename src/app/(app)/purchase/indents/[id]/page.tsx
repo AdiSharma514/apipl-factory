@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { indentStatus, istDate, istDateTime, paperSpec, priorityMeta, qty } from "@/lib/purchase/meta";
 import { indentAction } from "../../actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Indent" };
 
@@ -19,8 +20,8 @@ export default async function IndentPage({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const [{ data: d }, { data: items }, { data: pos }] = await Promise.all([
     supabase.from("v_purchase_indents").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_indent_items").select("*").eq("indent_id", id).order("line_no"),
-    supabase.from("v_po_items").select("po_id, po_number, po_status, indent_item_id, quantity").not("indent_item_id", "is", null),
+    allRows(supabase.from("v_indent_items").select("*").eq("indent_id", id).order("line_no").order("id")),
+    allRows(supabase.from("v_po_items").select("po_id, po_number, po_status, indent_item_id, quantity").not("indent_item_id", "is", null).order("id")),
   ]);
   if (!d) notFound();
   const mine = d.requested_by === ctx.userId;

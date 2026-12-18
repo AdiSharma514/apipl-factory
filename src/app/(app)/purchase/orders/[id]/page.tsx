@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { grnStatus, inr, istDate, istDateTime, paperSpec, poStatus, qty } from "@/lib/purchase/meta";
 import { poAction } from "../../actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Purchase order" };
 
@@ -21,8 +22,8 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
   const supabase = await createClient();
   const [{ data: po }, { data: items }, { data: grns }, { data: revs }] = await Promise.all([
     supabase.from("v_purchase_orders").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no"),
-    supabase.from("v_goods_receipts").select("*").eq("po_id", id).order("created_at"),
+    allRows(supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no").order("id")),
+    allRows(supabase.from("v_goods_receipts").select("*").eq("po_id", id).order("created_at").order("id")),
     supabase.from("purchase_order_revisions").select("*").eq("po_id", id).order("revision_no", { ascending: false }),
   ]);
   if (!po) notFound();

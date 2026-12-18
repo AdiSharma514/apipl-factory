@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Corrugation Plans" };
 
@@ -22,7 +23,7 @@ export default async function CorrugationPlansPage() {
     .order("plan_date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(500);
-  const { data: counts } = await supabase.from("corrugation_plan_items").select("plan_id");
+  const { data: counts } = await allRows(supabase.from("corrugation_plan_items").select("plan_id").order("id"));
   const itemCount = new Map<string, number>();
   for (const c of counts ?? []) itemCount.set(c.plan_id as string, (itemCount.get(c.plan_id as string) ?? 0) + 1);
 

@@ -8,6 +8,7 @@ import {
   type AlertRow, type BottleneckRow, type CustomerRow, type DowntimeEvent, type FactRow, type FulfilmentRow, type JobProgressRow, type MachinePerfRow,
   type MaterialUsageRow, type PaperRow, type SummaryRow, type TripRow,
 } from "./meta";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /** Management reports (18 analytics + 15 purchase / inventory). Same database functions as the analytics screens, so the numbers match. */
 export type MgmtCol = { key: string; label: string; type: "text" | "number" | "percent" | "hours" | "date" | "datetime" | "inr" | "minutes"; link?: string; decimals?: number };
@@ -166,11 +167,11 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
         note: "Fulfilment % = dispatched ÷ ordered. Loaded goods are not counted as dispatched until dispatch is confirmed." };
     }
     case "fg_stock": {
-      let q = supabase.from("v_fg_lots").select("*").gt("on_hand", 0).order("received_at").limit(5000);
+      let q = supabase.from("v_fg_lots").select("*").gt("on_hand", 0).order("received_at").order("fg_receipt_id");
       if (f.values.customer) q = q.eq("customer_id", f.values.customer);
       if (f.values.product) q = q.eq("product_id", f.values.product);
       if (f.values.job) q = q.eq("production_job_id", f.values.job);
-      const { data } = await q;
+      const { data } = await allRows(q, 5000);
       const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => ({ lot: String(r.receipt_number), href: "/fg/stock", job: String(r.job_number), customer: String(r.customer_name),
         product: String(r.product_name ?? r.product_code ?? "Custom sheet"), available: n(r.available), reserved: n(r.reserved), loading: n(r.loading), hold: n(r.quality_hold), damaged: n(r.damaged), returned: n(r.returned_pending),
         on_hand: n(r.on_hand), locations: (r.locations as string) ?? "", age: n(r.age_days) }));
@@ -227,12 +228,12 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     case "actual_costing":
     case "cost_variance": {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let q: any = supabase.from("v_job_costing").select("*").order("job_number", { ascending: false }).limit(5000);
+      let q: any = supabase.from("v_job_costing").select("*").order("job_number", { ascending: false }).order("production_job_id");
       q = q.not(id === "estimated_costing" ? "estimate_version_id" : "actual_version_id", "is", null);
       if (f.values.customer) q = q.eq("customer_id", f.values.customer);
       if (f.values.product) q = q.eq("product_id", f.values.product);
       if (f.values.job) q = q.eq("production_job_id", f.values.job);
-      const { data } = await q;
+      const { data } = await allRows(q, 5000);
       const list = (data ?? []) as Record<string, unknown>[];
       const base = (r: Record<string, unknown>) => ({ job: String(r.job_number), href: `/costing/jobs/${r.production_job_id}`, customer: String(r.customer_name), product: String(r.product_name ?? r.product_code ?? "Custom sheet") });
       if (id === "estimated_costing") return { id, title: "Estimated costing report", rows: list.map((r) => ({ ...base(r), version: n(r.estimate_version), qty: n(r.estimate_quantity),
@@ -271,8 +272,8 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
         note: "Revenue and profit are not reported: selling prices are not recorded on customer orders." };
     }
     case "exceptions": {
-      const { data } = await supabase.from("v_management_alerts").select("*").gte("triggered_at", `${f.from}T00:00:00+05:30`).lte("triggered_at", `${f.to}T23:59:59+05:30`)
-        .order("triggered_at", { ascending: false }).limit(5000);
+      const { data } = await allRows(supabase.from("v_management_alerts").select("*").gte("triggered_at", `${f.from}T00:00:00+05:30`).lte("triggered_at", `${f.to}T23:59:59+05:30`)
+        .order("triggered_at", { ascending: false }).order("id"), 5000);
       const rows = ((data ?? []) as AlertRow[]).map((a) => ({ number: a.alert_number, href: a.link ?? "/alerts", type: a.type_label, severity: a.severity, title: a.title, related: a.related_label,
         triggered: a.triggered_at, status: a.status.replace(/_/g, " "), assigned: a.assigned_to_name, ack: a.acknowledged_by_name, resolved: a.resolved_at, notes: a.resolution_notes }));
       return { id, title: "Management exception report", rows,

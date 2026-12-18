@@ -11,6 +11,7 @@ import { analytics, loadFilterOptions } from "@/lib/analytics/queries";
 import { fmtPct, fmtQty, type FactRow, type JobProgressRow, type MachinePerfRow, type SummaryRow } from "@/lib/analytics/meta";
 import { groupBy, pct, requireAny, sum } from "@/lib/analytics/page";
 import { fmtDay } from "@/lib/planning/time";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Production analytics" };
 const tabs = [{ id: "summary", label: "Summary & trend" }, { id: "machines", label: "Machine-wise" }, { id: "customers", label: "Customer-wise" }, { id: "jobs", label: "Job-wise" }];
@@ -27,7 +28,7 @@ export default async function ProductionAnalyticsPage({ searchParams }: { search
     tab === "customers" ? analytics<FactRow>(supabase, "analytics_production_facts", f) : [],
     tab === "machines" && prodRights ? analytics<MachinePerfRow>(supabase, "analytics_machine_performance", f) : [],
     tab === "jobs" || tab === "customers" ? analytics<JobProgressRow>(supabase, "analytics_job_progress", f) : [],
-    tab === "customers" ? supabase.from("v_fg_lots").select("customer_id, on_hand").limit(10000).then((r) => (r.data ?? []) as { customer_id: string; on_hand: number }[]) : [],
+    tab === "customers" ? allRows(supabase.from("v_fg_lots").select("customer_id, on_hand").order("fg_receipt_id"), 10000).then((r) => (r.data ?? []) as { customer_id: string; on_hand: number }[]) : [],
     loadFilterOptions(supabase, ["machines", "processes", "customers", "products", "jobs", "shifts"]),
   ]);
   const qs = (patch: Record<string, string | null> = {}) => analyticsQs(f, patch);

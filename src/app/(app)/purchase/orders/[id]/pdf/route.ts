@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { fmtWidth } from "@/lib/units";
 import { getSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const [{ data: po }, { data: items }, { data: sup }, { data: company }] = await Promise.all([
     supabase.from("v_purchase_orders").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no"),
+    allRows(supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no").order("id")),
     supabase.from("v_suppliers").select("supplier_name, address, city, state, gstin, contact_person, mobile, email").eq("id", (await supabase.from("purchase_orders").select("supplier_id").eq("id", id).maybeSingle()).data?.supplier_id ?? "").maybeSingle(),
     supabase.from("application_settings").select("key, value").is("plant_id", null).in("key", ["company.name"]),
   ]);

@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { grnStatus, inr, istDate, poStatus, qty } from "@/lib/purchase/meta";
 import { cancelSupplierPayment } from "../../actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Supplier" };
 
@@ -22,7 +23,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     supabase.from("v_purchase_orders").select("id, po_number, po_date, status, grand_total, pending_qty, expected_delivery_date, is_overdue").eq("supplier_id", id).order("po_date", { ascending: false }).limit(200),
     supabase.from("v_goods_receipts").select("id, grn_number, grn_date, po_number, invoice_number, status, accepted_qty, rejected_qty, invoice_value").eq("supplier_id", id).order("grn_date", { ascending: false }).limit(200),
     supabase.from("supplier_payments").select("*").eq("supplier_id", id).order("payment_date", { ascending: false }),
-    supabase.from("v_material_lots").select("id").eq("supplier_id", id).limit(5000),
+    allRows(supabase.from("v_material_lots").select("id").eq("supplier_id", id).order("id"), 5000),
   ]);
   if (!s) notFound();
   return (

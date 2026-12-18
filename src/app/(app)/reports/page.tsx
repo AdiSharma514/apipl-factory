@@ -10,6 +10,7 @@ import { materialCategoryLabels } from "@/lib/analytics/meta";
 import { requireAny } from "@/lib/analytics/page";
 import { ReportsView } from "./reports-view";
 import { MgmtReportsView } from "./mgmt-reports-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Reports" };
 const filterLabels: Record<FilterKey, string> = { machine: "Machine", process: "Process", shift: "Shift", customer: "Customer", product: "Product", job: "Job",
@@ -29,8 +30,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const [report, opts, mats, sups] = await Promise.all([
       buildMgmtReport(supabase, meta.id, f),
       loadFilterOptions(supabase, ["machines", "processes", "shifts", "customers", "products", "jobs", "vehicles", "transporters"]),
-      needs.has("material") ? supabase.from("materials").select("id, material_code, material_name").order("material_name") : Promise.resolve({ data: [] }),
-      needs.has("supplier") ? supabase.from("suppliers").select("id, supplier_name").order("supplier_name") : Promise.resolve({ data: [] }),
+      needs.has("material") ? allRows(supabase.from("materials").select("id, material_code, material_name").order("material_name").order("id")) : Promise.resolve({ data: [] }),
+      needs.has("supplier") ? allRows(supabase.from("suppliers").select("id, supplier_name").order("supplier_name").order("id")) : Promise.resolve({ data: [] }),
     ]);
     const optionsFor: Record<FilterKey, { value: string; label: string }[]> = {
       machine: opts.machines, process: opts.processes, shift: opts.shifts, customer: opts.customers, product: opts.products, job: opts.jobs,
@@ -54,7 +55,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     buildReport(supabase, tab, f),
     supabase.from("v_machine_live").select("id, machine_code, machine_name").order("machine_name"),
     loadShifts(supabase),
-    supabase.from("v_production_jobs").select("customer_code, customer_name").limit(5000),
+    allRows(supabase.from("v_production_jobs").select("customer_code, customer_name").order("id"), 5000),
   ]);
   const customers = [...new Map(((customersRes.data ?? []) as { customer_code: string; customer_name: string }[]).map((c) => [c.customer_code, c.customer_name])).entries()]
     .map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));

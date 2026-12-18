@@ -16,6 +16,7 @@ import type { JobRow, ScheduleRow } from "@/lib/planning/types";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { DashboardFilters } from "./dashboard-filters";
 import { DashboardLive } from "../dashboard/live";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Planning Dashboard" };
 
@@ -28,11 +29,11 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
   const supabase = await createClient();
 
   const [{ data: orders }, { data: jobsData }, machines, schedule] = await Promise.all([
-    supabase.from("sales_orders").select("id, status"),
-    supabase
+    allRows(supabase.from("sales_orders").select("id, status").order("id")),
+    allRows(supabase
       .from("v_production_jobs")
       .select("id, job_number, customer_id, customer_name, product_code, product_name, planned_quantity, unit_code, priority, status, delivery_date, expected_completion_at, schedule_start, unassigned_mandatory_count, operation_count, is_delayed, is_overdue")
-      .not("status", "in", "(completed,cancelled)"),
+      .not("status", "in", "(completed,cancelled)").order("id")),
     loadMachines(supabase),
     loadSchedule(supabase, istDayStart(day).toISOString(), istDayStart(addDays(day, 7)).toISOString()),
   ]);

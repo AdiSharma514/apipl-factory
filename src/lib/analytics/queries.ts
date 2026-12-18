@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rpcFilters, type AFilters, type FilterKey } from "./filters";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /** Calls an analytics database function with the page's period and filters. */
 export async function analytics<T>(supabase: SupabaseClient, fn: string, f: AFilters, opts: { only?: FilterKey[]; extra?: Record<string, unknown>; from?: string; to?: string } = {}): Promise<T[]> {
@@ -29,9 +30,9 @@ export async function loadFilterOptions(supabase: SupabaseClient, need: (keyof F
       (p) => ({ value: p.id, label: p.process_name })),
     q<{ id: string; shift_code: string; shift_name: string }>("shifts", () => supabase.from("shifts").select("id, shift_code, shift_name").eq("is_active", true).order("start_time"),
       (s) => ({ value: s.id, label: s.shift_name })),
-    q<{ id: string; customer_name: string }>("customers", () => supabase.from("customers").select("id, customer_name").eq("is_active", true).order("customer_name").limit(2000),
+    q<{ id: string; customer_name: string }>("customers", () => allRows(supabase.from("customers").select("id, customer_name").eq("is_active", true).order("customer_name").order("id"), 2000),
       (c) => ({ value: c.id, label: c.customer_name })),
-    q<{ id: string; product_code: string; product_name: string }>("products", () => supabase.from("products").select("id, product_code, product_name").eq("is_active", true).order("product_name").limit(3000),
+    q<{ id: string; product_code: string; product_name: string }>("products", () => allRows(supabase.from("products").select("id, product_code, product_name").eq("is_active", true).order("product_name").order("id"), 3000),
       (p) => ({ value: p.id, label: p.product_name })),
     q<{ id: string; job_number: string; customer_name: string }>("jobs", () => supabase.from("v_production_jobs").select("id, job_number, customer_name")
       .not("status", "in", "(draft,cancelled)").order("created_at", { ascending: false }).limit(400),
@@ -54,7 +55,7 @@ export async function loadNameMaps(supabase: SupabaseClient) {
   const [m, s, p] = await Promise.all([
     supabase.from("machines").select("id, machine_code, machine_name"),
     supabase.from("shifts").select("id, shift_code, shift_name"),
-    supabase.from("products").select("id, product_code, product_name").limit(10000),
+    allRows(supabase.from("products").select("id, product_code, product_name").order("id"), 10000),
   ]);
   const machine = new Map<string, string>(), shift = new Map<string, string>(), product = new Map<string, string>();
   for (const r of (m.data ?? []) as Record<string, string>[]) { machine.set(r.id, r.machine_name); machine.set(r.machine_code, r.machine_name); }

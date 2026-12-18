@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { OrderItemRow, SalesOrderRow } from "@/lib/planning/types";
 import { OrderForm, type ItemValues } from "../../order-form";
 import { loadOrderFormOptions } from "../../form-data";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Edit Order" };
 
@@ -17,7 +18,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
   const supabase = await createClient();
   const [{ data: order }, { data: items }, opts] = await Promise.all([
     supabase.from("v_sales_orders").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_order_items").select("*").eq("sales_order_id", id).eq("status", "open").order("line_no"),
+    allRows(supabase.from("v_order_items").select("*").eq("sales_order_id", id).eq("status", "open").order("line_no").order("id")),
     loadOrderFormOptions(supabase),
   ]);
   if (!order) notFound();

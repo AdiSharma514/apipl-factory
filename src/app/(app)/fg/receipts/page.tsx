@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadLocations } from "@/lib/fg/queries";
 import type { FgReceiptRow } from "@/lib/fg/types";
 import { ReceiptsView, type ReceivableJob } from "./receipts-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "FG Receipts" };
 
@@ -12,10 +13,10 @@ export default async function FgReceiptsPage() {
   const ctx = await requirePermission("fg.view");
   const supabase = await createClient();
   const [rRes, jobsRes, locations] = await Promise.all([
-    supabase.from("v_fg_receipts").select("*").order("created_at", { ascending: false }).limit(1000),
+    allRows(supabase.from("v_fg_receipts").select("*").order("created_at", { ascending: false }).order("id"), 1000),
     // completed jobs whose final operation still holds accepted output (not yet in FG)
-    supabase.from("v_wip_balances").select("production_job_id, job_number, customer_name, product_name, process_name, output_balance, job_status, next_operation_id")
-      .eq("job_status", "completed").is("next_operation_id", null).gt("output_balance", 0),
+    allRows(supabase.from("v_wip_balances").select("production_job_id, job_number, customer_name, product_name, process_name, output_balance, job_status, next_operation_id")
+      .eq("job_status", "completed").is("next_operation_id", null).gt("output_balance", 0).order("job_operation_id")),
     loadLocations(supabase),
   ]);
   return (

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, todayIst } from "@/lib/planning/time";
 import type { ProductionEntryRow } from "@/lib/production/types";
 import { EntriesView } from "./entries-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Production entries" };
 
@@ -20,9 +21,9 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
   const from = ymd(sp.from) ?? addDays(to, -6);
   const supabase = await createClient();
   const [rangeRes, pendingRes, reasonsRes] = await Promise.all([
-    supabase.from("v_production_entries").select("*").gte("entry_date", from).lte("entry_date", to).order("created_at", { ascending: false }).limit(2000),
-    supabase.from("v_production_entries").select("*").eq("entry_status", "pending_approval").order("created_at"),
-    supabase.from("v_production_entry_rejections").select("production_entry_id, reason, quantity").gte("entry_date", from).lte("entry_date", to).limit(5000),
+    allRows(supabase.from("v_production_entries").select("*").gte("entry_date", from).lte("entry_date", to).order("created_at", { ascending: false }).order("id"), 2000),
+    allRows(supabase.from("v_production_entries").select("*").eq("entry_status", "pending_approval").order("created_at").order("id")),
+    allRows(supabase.from("v_production_entry_rejections").select("production_entry_id, reason, quantity").gte("entry_date", from).lte("entry_date", to).order("id"), 5000),
   ]);
   const reasons: Record<string, { reason: string; quantity: number }[]> = {};
   for (const r of (reasonsRes.data ?? []) as { production_entry_id: string; reason: string; quantity: number }[]) (reasons[r.production_entry_id] ??= []).push({ reason: r.reason, quantity: Number(r.quantity) });

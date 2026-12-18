@@ -5,6 +5,7 @@ import type { ProductionEntryRow, UtilisationRow, WipRow } from "./types";
 
 import { buildFgReport } from "@/lib/fg/reports";
 import { reportTabs, textFilterKeys, type ColType, type ReportColumn, type ReportData, type ReportFilters, type ReportTab } from "./report-meta";
+import { allRows } from "@/lib/supabase/all-rows";
 export { reportTabs };
 export type { ColType, ReportColumn, ReportData, ReportFilters, ReportTab };
 
@@ -15,11 +16,11 @@ const hours = (min: unknown) => Math.round((n(min) / 60) * 100) / 100;
 async function loadEntries(supabase: SupabaseClient, f: ReportFilters) {
   let q = supabase.from("v_production_entries")
     .select("entry_date, shift_id, shift_code, shift_name, machine_id, machine_code, machine_name, job_number, production_job_id, customer_name, gross_quantity, rejected_quantity, accepted_quantity, entry_type")
-    .eq("entry_status", "posted").gte("entry_date", f.from).lte("entry_date", f.to).limit(20000);
+    .eq("entry_status", "posted").gte("entry_date", f.from).lte("entry_date", f.to).order("id");
   if (f.machine) q = q.eq("machine_id", f.machine);
   if (f.shift) q = q.eq("shift_id", f.shift);
   if (f.customer) q = q.eq("customer_code", f.customer);
-  const { data } = await q;
+  const { data } = await allRows(q, 20000);
   return (data ?? []) as Pick<ProductionEntryRow, "entry_date" | "shift_id" | "shift_code" | "shift_name" | "machine_id" | "machine_code" | "machine_name" | "job_number" | "production_job_id" | "customer_name" | "gross_quantity" | "rejected_quantity" | "accepted_quantity" | "entry_type">[];
 }
 
@@ -98,13 +99,13 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
     const active = new Set(entries.map((e) => e.production_job_id));
     let jq = supabase.from("v_production_jobs")
       .select("id, job_number, status, priority, customer_name, customer_code, product_code, product_name, planned_quantity, accepted_quantity, pending_quantity, delivery_date, actual_start_at, actual_completion_at, is_delayed")
-      .in("status", ["planned", "partially_started", "in_production", "on_hold", "completed"]).order("job_number").limit(3000);
+      .in("status", ["planned", "partially_started", "in_production", "on_hold", "completed"]).order("job_number").order("id");
     if (f.customer) jq = jq.eq("customer_code", f.customer);
-    const { data: jobs } = await jq;
+    const { data: jobs } = await allRows(jq, 3000);
     const list = ((jobs ?? []) as Record<string, unknown>[]).filter((j) => active.has(String(j.id)) || j.status !== "completed");
     const ids = list.map((j) => String(j.id));
     const { data: ops } = ids.length
-      ? await supabase.from("v_job_operations").select("production_job_id, operation_sequence, process_name, accepted_quantity, rejected_quantity, status").in("production_job_id", ids).not("status", "in", "(cancelled,skipped)").order("operation_sequence")
+      ? await allRows(supabase.from("v_job_operations").select("production_job_id, operation_sequence, process_name, accepted_quantity, rejected_quantity, status").in("production_job_id", ids).not("status", "in", "(cancelled,skipped)").order("operation_sequence").order("id"))
       : { data: [] };
     const opsBy = new Map<string, { s: string; rej: number }>();
     for (const o of (ops ?? []) as { production_job_id: string; operation_sequence: number; process_name: string; accepted_quantity: number; rejected_quantity: number; status: string }[]) {
@@ -132,9 +133,9 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
       ] };
   }
   // WIP & ageing (current position; the period does not apply)
-  let wq = supabase.from("v_wip_balances").select("*").or("input_balance.gt.0,output_balance.gt.0").order("job_number").order("operation_sequence").limit(5000);
+  let wq = supabase.from("v_wip_balances").select("*").or("input_balance.gt.0,output_balance.gt.0").order("job_number").order("operation_sequence").order("job_operation_id");
   if (f.customer) wq = wq.eq("customer_code", f.customer);
-  const [{ data }, mRes] = await Promise.all([wq, supabase.from("machines").select("machine_code, machine_name")]);
+  const [{ data }, mRes] = await Promise.all([allRows(wq, 5000), supabase.from("machines").select("machine_code, machine_name")]);
   const mNames = new Map((mRes.data ?? []).map((m) => [m.machine_code as string, m.machine_name as string]));
   const rows = ((data ?? []) as WipRow[]).map((r) => ({
     job: r.job_number, customer: r.customer_name, product: r.product_name, process: `${r.operation_sequence}. ${r.process_name}`,

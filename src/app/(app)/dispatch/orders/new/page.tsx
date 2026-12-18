@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadTransporters } from "@/lib/fg/queries";
 import type { OrderItemDispatchRow } from "@/lib/fg/types";
 import { DispatchOrderForm } from "./dispatch-order-form";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "New dispatch order" };
 
@@ -13,9 +14,9 @@ export default async function NewDispatchOrderPage({ searchParams }: { searchPar
   const sp = await searchParams;
   const supabase = await createClient();
   const [itemsRes, transporters, custRes] = await Promise.all([
-    supabase.from("v_order_item_dispatch").select("*").gt("pending_dispatch", 0).order("order_number").order("line_no"),
+    allRows(supabase.from("v_order_item_dispatch").select("*").gt("pending_dispatch", 0).order("order_number").order("line_no").order("order_item_id")),
     loadTransporters(supabase),
-    supabase.from("customers").select("id, shipping_address, billing_address, contact_person, mobile"),
+    allRows(supabase.from("customers").select("id, shipping_address, billing_address, contact_person, mobile").order("id")),
   ]);
   return (
     <div className="mx-auto max-w-5xl">

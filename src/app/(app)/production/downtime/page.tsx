@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, istDayStart, todayIst } from "@/lib/planning/time";
 import type { DowntimeRow } from "@/lib/production/types";
 import { DowntimeView } from "./downtime-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Downtime" };
 const ymd = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -16,8 +17,8 @@ export default async function DowntimePage({ searchParams }: { searchParams: Pro
   const from = ymd(sp.from) ?? addDays(to, -29);
   const supabase = await createClient();
   const [rangeRes, openRes, machinesRes] = await Promise.all([
-    supabase.from("v_downtime_entries").select("*").gte("started_at", istDayStart(from).toISOString()).lt("started_at", istDayStart(addDays(to, 1)).toISOString()).order("started_at", { ascending: false }).limit(2000),
-    supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at"),
+    allRows(supabase.from("v_downtime_entries").select("*").gte("started_at", istDayStart(from).toISOString()).lt("started_at", istDayStart(addDays(to, 1)).toISOString()).order("started_at", { ascending: false }).order("id"), 2000),
+    allRows(supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at").order("id")),
     supabase.from("machines").select("id, machine_code, machine_name").eq("is_active", true).order("machine_name"),
   ]);
   return (

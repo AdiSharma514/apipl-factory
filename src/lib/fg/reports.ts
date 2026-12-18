@@ -4,6 +4,7 @@ import { addDays, istDayStart } from "@/lib/planning/time";
 import type { ReportColumn, ReportData, ReportFilters, ReportTab } from "@/lib/production/report-meta";
 import { stockStatusMeta, txnTypeLabel } from "./meta";
 import type { FgLotRow, LedgerRow, LoadingSessionRow, OrderItemDispatchRow, ReturnRow, DispatchOrderRow } from "./types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 type Row = Record<string, string | number | null>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -52,7 +53,7 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
     ({ tab, title, columns, rows, totals: opts.total ?? (rows.length ? totals(rows, columns, { [columns[0].key]: "Total" }) : undefined), note: opts.note });
 
   if (["fg_stock", "fg_customer", "fg_product", "fg_job", "fg_ageing"].includes(tab)) {
-    const { data } = await supabase.from("v_fg_lots").select("*").order("received_at").limit(20000);
+    const { data } = await allRows(supabase.from("v_fg_lots").select("*").order("received_at").order("fg_receipt_id"), 20000);
     const lots = ((data ?? []) as FgLotRow[]).filter((l) => matches(f, customerName, { customer_code: l.customer_code, product: l.product_name, job: l.job_number, order: l.order_number }));
     const inStore = lots.filter((l) => n(l.on_hand) !== 0);
     if (tab === "fg_stock") {
@@ -81,7 +82,7 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
   }
 
   if (["order_dispatch", "pending_dispatch", "partial_dispatch"].includes(tab)) {
-    const { data } = await supabase.from("v_order_item_dispatch").select("*").order("customer_name").order("order_number").order("line_no").limit(20000);
+    const { data } = await allRows(supabase.from("v_order_item_dispatch").select("*").order("customer_name").order("order_number").order("line_no").order("order_item_id"), 20000);
     let items = ((data ?? []) as OrderItemDispatchRow[]).filter((i) => matches(f, customerName, { customer_code: i.customer_code, product: i.product_name, order: i.order_number }));
     if (tab === "pending_dispatch") items = items.filter((i) => n(i.pending_dispatch) > 0);
     if (tab === "partial_dispatch") items = items.filter((i) => i.dispatch_state === "partially_dispatched");
@@ -96,9 +97,9 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
   }
 
   if (tab === "stock_ledger" || tab === "daily_dispatch") {
-    let q = supabase.from("v_fg_ledger").select("*").gte("transaction_date", startTs(f)).lt("transaction_date", endTs(f)).order("id").limit(50000);
+    let q = supabase.from("v_fg_ledger").select("*").gte("transaction_date", startTs(f)).lt("transaction_date", endTs(f)).order("id");
     if (tab === "daily_dispatch") q = q.eq("transaction_type", "DISPATCH").eq("stock_status", "dispatched");
-    const [{ data }, locRes] = await Promise.all([q, supabase.from("fg_storage_locations").select("location_code, location_name")]);
+    const [{ data }, locRes] = await Promise.all([allRows(q, 50000), supabase.from("fg_storage_locations").select("location_code, location_name")]);
     const locNames: Record<string, string> = Object.fromEntries((locRes.data ?? []).map((l) => [l.location_code, l.location_name]));
     const rows = ((data ?? []) as (LedgerRow & { customer_code?: string })[]).filter((t) => matches(f, customerName, { customer: t.customer_name, product: t.product_name, job: t.job_number,
       order: t.order_number, dispatch: t.dispatch_number, vehicle: t.vehicle_number }));
@@ -122,9 +123,9 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
 
   if (["vehicle_dispatch", "transporter_dispatch", "loading_performance"].includes(tab)) {
     const col = tab === "loading_performance" ? "loading_date" : "dispatched_at";
-    let q = supabase.from("v_loading_sessions").select("*").limit(20000);
+    let q = supabase.from("v_loading_sessions").select("*").order("id");
     q = tab === "loading_performance" ? q.gte(col, f.from).lte(col, f.to).neq("status", "cancelled") : q.eq("status", "dispatched").gte(col, startTs(f)).lt(col, endTs(f));
-    const { data } = await q;
+    const { data } = await allRows(q, 20000);
     const ss = ((data ?? []) as LoadingSessionRow[]).filter((s) => matches(f, customerName, { customer: s.customers, dispatch: s.dispatch_numbers, vehicle: s.vehicle_number, transporter: s.transporter_name }));
     if (tab === "loading_performance") {
       return out(`Loading performance · ${period}`, [C("loading", "Loading"), C("vehicle", "Vehicle"), C("dispatch", "Dispatch"), C("customers", "Customers"), C("supervisor", "Supervisor"),
@@ -147,7 +148,7 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
   }
 
   if (tab === "delivery_performance") {
-    const { data } = await supabase.from("v_dispatch_orders").select("*").gte("dispatch_date", startTs(f)).lt("dispatch_date", endTs(f)).limit(20000);
+    const { data } = await allRows(supabase.from("v_dispatch_orders").select("*").gte("dispatch_date", startTs(f)).lt("dispatch_date", endTs(f)).order("id"), 20000);
     const rows = ((data ?? []) as DispatchOrderRow[]).filter((o) => matches(f, customerName, { customer: o.customer_name, order: o.order_number, dispatch: o.dispatch_number, vehicle: o.vehicles, transporter: o.transporter_name }))
       .map((o) => { const actual = istDate(o.dispatch_date); const late = actual ? Math.round((new Date(actual).getTime() - new Date(o.planned_dispatch_date).getTime()) / 86400000) : null;
         return { customer: o.customer_name, dispatch: o.dispatch_number, order: o.order_number, planned_date: o.planned_dispatch_date, actual_date: actual, days_late: late,
@@ -159,7 +160,7 @@ export async function buildFgReport(supabase: SupabaseClient, tab: ReportTab, f:
   }
 
   // returns & damaged
-  const { data } = await supabase.from("v_customer_returns").select("*").gte("return_date", f.from).lte("return_date", f.to).order("return_date").limit(20000);
+  const { data } = await allRows(supabase.from("v_customer_returns").select("*").gte("return_date", f.from).lte("return_date", f.to).order("return_date").order("id"), 20000);
   const rows = ((data ?? []) as ReturnRow[]).filter((r) => matches(f, customerName, { customer: r.customer_name, vehicle: r.vehicle_number }));
   return out(`Returned and damaged goods · ${period}`, [C("return", "Return"), C("date", "Date", "date"), C("type", "Type"), C("customer", "Customer"), C("vehicle", "Vehicle"), C("dispatch_txn", "Original dispatch"),
     num("qty", "Returned"), num("good", "Good (back to stock)"), num("damaged", "Damaged"), num("pending", "Pending inspection"), C("reason", "Reason")],

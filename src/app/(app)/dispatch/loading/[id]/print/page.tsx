@@ -6,6 +6,7 @@ import type { LoadingItemRow, LoadingSessionRow, PlanItemRow, DispatchOrderRow }
 import { dims, qty } from "@/lib/production/meta";
 import { fmtIst } from "@/lib/planning/time";
 import { PrintButton } from "./print-button";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Dispatch note" };
 
@@ -18,12 +19,12 @@ export default async function DispatchNote({ params }: { params: Promise<{ id: s
   if (!s) notFound();
   const sess = s as LoadingSessionRow;
   const [plansRes, batchesRes] = await Promise.all([
-    supabase.from("v_loading_plan_items").select("*").eq("loading_session_id", id).order("dispatch_number").order("line_no"),
-    supabase.from("v_loading_items").select("*").eq("loading_session_id", id),
+    allRows(supabase.from("v_loading_plan_items").select("*").eq("loading_session_id", id).order("dispatch_number").order("line_no").order("id")),
+    allRows(supabase.from("v_loading_items").select("*").eq("loading_session_id", id).order("id")),
   ]);
   const plans = (plansRes.data ?? []) as PlanItemRow[];
   const batches = (batchesRes.data ?? []) as LoadingItemRow[];
-  const ordersRes = await supabase.from("v_dispatch_orders").select("*").in("id", [...new Set(plans.map((p) => p.dispatch_order_id))]);
+  const ordersRes = await allRows(supabase.from("v_dispatch_orders").select("*").in("id", [...new Set(plans.map((p) => p.dispatch_order_id))]).order("id"));
   const orders = (ordersRes.data ?? []) as DispatchOrderRow[];
   const sent = (p: PlanItemRow) => sess.status === "dispatched" ? Number(p.dispatched_quantity) : Number(p.loaded_quantity);
   return (

@@ -8,6 +8,7 @@ import { KpiCard, Note, Panel } from "@/components/analytics/ui";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { fmtInr } from "@/lib/analytics/meta";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Manufacturing costing" };
 type J = {
@@ -23,7 +24,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const supabase = await createClient();
   const [jobs, exp] = await Promise.all([
-    supabase.from("v_job_costing").select("*").order("job_number", { ascending: false }).limit(3000),
+    allRows(supabase.from("v_job_costing").select("*").order("job_number", { ascending: false }).order("production_job_id"), 3000),
     supabase.from("expense_entries").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
   const rows = (jobs.data ?? []) as J[];

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadLocations } from "@/lib/fg/queries";
 import type { FgLotRow, FgStockRow } from "@/lib/fg/types";
 import { StockView } from "./stock-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "FG Stock" };
 
@@ -13,8 +14,8 @@ export default async function FgStockPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const supabase = await createClient();
   const [lotsRes, stockRes, locations] = await Promise.all([
-    supabase.from("v_fg_lots").select("*").order("received_at", { ascending: false }).limit(5000),
-    supabase.from("v_fg_stock").select("*").limit(20000),
+    allRows(supabase.from("v_fg_lots").select("*").order("received_at", { ascending: false }).order("fg_receipt_id"), 5000),
+    allRows(supabase.from("v_fg_stock").select("*").order("fg_receipt_id").order("storage_location_id").order("stock_status").order("dispatch_item_id"), 20000),
     loadLocations(supabase),
   ]);
   return (

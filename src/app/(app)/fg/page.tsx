@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadDispatchKpis } from "@/lib/fg/queries";
 import { qty } from "@/lib/production/meta";
 import type { FgLotRow } from "@/lib/fg/types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Finished Goods" };
 
@@ -30,7 +31,7 @@ export default async function FgDashboard() {
   const supabase = await createClient();
   const [kpis, lotsRes] = await Promise.all([
     loadDispatchKpis(supabase),
-    supabase.from("v_fg_lots").select("*").neq("on_hand", 0).order("received_at").limit(5000),
+    allRows(supabase.from("v_fg_lots").select("*").neq("on_hand", 0).order("received_at").order("fg_receipt_id"), 5000),
   ]);
   const lots = (lotsRes.data ?? []) as FgLotRow[];
   const k = kpis!;

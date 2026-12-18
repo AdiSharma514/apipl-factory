@@ -10,6 +10,7 @@ import { requireAny } from "@/lib/analytics/page";
 import { costGroupLabels, fmtInr, fmtQty } from "@/lib/analytics/meta";
 import { fmtIst } from "@/lib/planning/time";
 import { CostingActions } from "./costing-actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Job costing" };
 type V = { id: string; cost_type: "estimated" | "actual"; version_no: number; is_current: boolean; status: string; quantity_basis: number; quantity_label: string;
@@ -27,9 +28,9 @@ export default async function JobCostingPage({ params, searchParams }: { params:
   const supabase = await createClient();
   const [{ data: job }, { data: versions }, { data: heads }, { data: adjustments }, paper] = await Promise.all([
     supabase.from("v_job_costing").select("production_job_id, job_number, job_status, customer_name, product_code, product_name, planned_quantity").eq("production_job_id", id).maybeSingle(),
-    supabase.from("job_costing_versions").select("*").eq("production_job_id", id).order("cost_type").order("version_no", { ascending: false }),
+    allRows(supabase.from("job_costing_versions").select("*").eq("production_job_id", id).order("cost_type").order("version_no", { ascending: false }).order("id")),
     supabase.from("cost_heads").select("id, code, name, cost_group, sort_order").order("sort_order"),
-    supabase.from("costing_adjustments").select("*, cost_head:cost_heads(name)").eq("production_job_id", id).order("requested_at", { ascending: false }),
+    allRows(supabase.from("costing_adjustments").select("*, cost_head:cost_heads(name)").eq("production_job_id", id).order("requested_at", { ascending: false }).order("id")),
     supabase.rpc("paper_requirement_for_job", { p_job_id: id }),
   ]);
   if (!job) notFound();
@@ -38,7 +39,7 @@ export default async function JobCostingPage({ params, searchParams }: { params:
   const est = vs.find((v) => v.cost_type === "estimated" && (sp.e ? v.id === sp.e : v.is_current));
   const act = vs.find((v) => v.cost_type === "actual" && (sp.a ? v.id === sp.a : v.is_current));
   const ids = [est?.id, act?.id].filter(Boolean) as string[];
-  const { data: detailRows } = ids.length ? await supabase.from("job_costing_details").select("*").in("version_id", ids).order("created_at") : { data: [] };
+  const { data: detailRows } = ids.length ? await allRows(supabase.from("job_costing_details").select("*").in("version_id", ids).order("created_at").order("id")) : { data: [] };
   const details = (detailRows ?? []) as D[];
   const headList = (heads ?? []) as { id: string; code: string; name: string; cost_group: string; sort_order: number }[];
   const headName = (hid: string | null) => headList.find((h) => h.id === hid)?.name ?? "Other";
