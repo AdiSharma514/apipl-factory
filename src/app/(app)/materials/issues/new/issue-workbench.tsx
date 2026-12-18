@@ -1,4 +1,5 @@
 "use client";
+import { fmtInches, fmtWidth } from "@/lib/units";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
@@ -15,7 +16,7 @@ import { qty } from "@/lib/purchase/meta";
 import { issueMaterial, releaseReservation, reserveMaterial } from "../../../purchase/actions";
 
 type Opt = { value: string; label: string };
-type Match = { lot_id: string; reel: string; gsm: number; bf: number | null; width: number | null; available: number; supplier: string | null; location: string | null; age_days: number; width_ok: boolean };
+type Match = { lot_id: string; reel: string; kind?: string | null; gsm: number; bf: number | null; width: number | null; available: number; supplier: string | null; location: string | null; age_days: number; width_ok: boolean };
 type Layer = { position: number; name: string; gsm: number; bf: number | null; required_kg: number; reserved_kg: number; issued_kg: number; matching: Match[] };
 type Rsv = { id: string; number: string; lot_id: string; reel: string; material: string; gsm: number; width: number | null; quantity: number; open: number; layer_position: number | null };
 type Req = { deckle_mm: number | null; width_tolerance_mm: number; layers: Layer[]; reservations: Rsv[]; paper: { available: boolean; reason?: string; kg_per_box?: number; wastage_pct?: number } };
@@ -73,12 +74,12 @@ export function IssueWorkbench({ jobId, req, operations, machines, consumables }
   return (
     <div className="space-y-4">
       {!req.paper.available && <p className="rounded-md border bg-pending-bg px-3 py-2 text-sm text-pending">Paper requirement cannot be calculated: {req.paper.reason}. You can still pick reels from Paper Reels and issue consumables.</p>}
-      {req.paper.available && <p className="text-sm text-muted-foreground">Sheet deckle {req.deckle_mm} mm · reels from {req.deckle_mm} to {Number(req.deckle_mm) + req.width_tolerance_mm} mm are marked as fitting · {qty(req.paper.kg_per_box)} kg paper per box incl. {req.paper.wastage_pct}% allowance for wastage.</p>}
+      {req.paper.available && <p className="text-sm text-muted-foreground">Sheet deckle {fmtWidth(req.deckle_mm)} · reels from {fmtInches(req.deckle_mm)} to {fmtWidth(Number(req.deckle_mm) + req.width_tolerance_mm)} are marked as fitting · {qty(req.paper.kg_per_box)} kg paper per box incl. {req.paper.wastage_pct}% allowance for wastage.</p>}
 
       {req.reservations.length > 0 && <Panel title="Reserved for this job" description="Tick to issue. Releasing puts the reel back into available stock.">
         <table className="data-table text-sm"><tbody>{req.reservations.map((r) => (
           <tr key={r.id} className="border-b last:border-0"><td className="w-8 py-1.5"><input type="checkbox" className="size-4" checked={!!picks[`r:${r.id}`]} onChange={() => pickRsv(r)} aria-label={`Issue reserved ${r.reel}`} /></td>
-            <td className="font-medium">{r.reel}</td><td className="text-xs">{r.material} · {r.gsm} GSM{r.width ? ` · ${r.width} mm` : ""}</td><td className="text-xs">{r.number}</td>
+            <td className="font-medium">{r.reel}</td><td className="text-xs">{r.material} · {r.gsm} GSM{r.width ? ` · ${fmtWidth(r.width)}` : ""}</td><td className="text-xs">{r.number}</td>
             <td className="text-right tabular-nums">{qty(r.open)} kg</td>
             <td className="text-right"><CommandButton label="Release" variant="ghost" run={releaseReservation.bind(null, r.id)} reason={{ label: "Reason" }} success="Reservation released" /></td></tr>))}</tbody></table>
       </Panel>}
@@ -90,13 +91,14 @@ export function IssueWorkbench({ jobId, req, operations, machines, consumables }
             description={`Required ${qty(l.required_kg)} kg · issued ${qty(l.issued_kg)} · reserved ${qty(l.reserved_kg)} · still to cover ${qty(need)} kg`}
             actions={need <= 0 ? <Badge variant="running">Covered</Badge> : l.matching.length === 0 ? <Badge variant="breakdown">No matching reel in stock</Badge> : undefined}>
             {l.matching.length > 0 ? <div className="overflow-x-auto"><table className="data-table min-w-[800px] text-sm">
-              <thead><tr><th className="w-8" /><th>Reel</th><th className="text-right">GSM</th><th className="text-right">BF</th>
+              <thead><tr><th className="w-8" /><th>AP no.</th><th>Type</th><th className="text-right">GSM</th><th className="text-right">BF</th>
                 <th className="text-right">Width</th><th>Supplier</th><th>Location</th><th className="text-right">Age</th><th className="text-right">Available kg</th><th className="w-36">Take kg</th></tr></thead>
               <tbody>{l.matching.map((m) => { const p = picks[m.lot_id]; const other = p && p.layer_position !== String(l.position); return (
                 <tr key={m.lot_id} className={`border-b last:border-0 ${m.width_ok ? "" : "text-muted-foreground"}`}>
                   <td className="py-1.5"><input type="checkbox" className="size-4" checked={!!p} disabled={!!other} onChange={() => toggle(m, l)} aria-label={`Select ${m.reel}`} /></td>
                   <td className="font-medium">{m.reel}{!m.width_ok && <span className="ml-1 text-xs">(width does not fit)</span>}{other && <span className="ml-1 text-xs">(picked for layer {p.layer_position})</span>}</td>
-                  <td className="text-right tabular-nums">{m.gsm}</td><td className="text-right tabular-nums">{m.bf ?? "—"}</td><td className="text-right tabular-nums">{m.width ?? "—"}</td>
+                  <td className="text-xs">{m.kind ?? "—"}</td><td className="text-right tabular-nums">{m.gsm}</td><td className="text-right tabular-nums">{m.bf ?? "—"}</td>
+                  <td className="text-right tabular-nums">{m.width ? <>{fmtInches(m.width)}<div className="text-xs text-muted-foreground">{Math.round(m.width)} mm</div></> : "—"}</td>
                   <td className="text-xs">{m.supplier ?? ""}</td><td className="text-xs">{m.location ?? ""}</td><td className="text-right tabular-nums">{m.age_days} d</td>
                   <td className="text-right tabular-nums">{qty(m.available)}</td>
                   <td className="px-2 py-1">{p && !other && <Input type="number" min={0.001} max={m.available} value={p.quantity} onChange={(e) => setPicks({ ...picks, [m.lot_id]: { ...p, quantity: e.target.value } })} aria-label={`Quantity ${m.reel}`} />}</td></tr>); })}</tbody></table></div>

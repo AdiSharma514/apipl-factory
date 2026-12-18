@@ -103,10 +103,12 @@ export const navigation: NavItem[] = [
     children: [
       { title: "Material Stock", href: "/materials", permission: "materials.view|materials.manage|analytics.materials|materials.issue|materials.confirm", exact: true },
       { title: "Paper Reels", href: "/materials/reels", permission: "materials.view|materials.manage|materials.issue|materials.confirm" },
+      { title: "Reel Stock Summary", href: "/materials/stock-summary", permission: "materials.view|materials.manage|materials.issue|materials.confirm|analytics.materials" },
       { title: "Issue to Production", href: "/materials/issues", permission: "materials.issue|materials.confirm|materials.view" },
       { title: "Inventory Ledger", href: "/materials/ledger", permission: "materials.view|materials.manage|materials.issue" },
       { title: "Stock Adjustments", href: "/materials/adjustments", permission: "materials.manage|materials.approve" },
       { title: "Material Setup", href: "/materials/setup", permission: "materials.manage" },
+      { title: "Import Reel Stock", href: "/materials/import", permission: "materials.manage" },
     ],
   },
   {

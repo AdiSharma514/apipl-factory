@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AFilters, FilterKey } from "@/lib/analytics/filters";
 import { layerNames } from "@/lib/analytics/meta";
+import { fmtWidth } from "@/lib/units";
 import type { MgmtCol, MgmtReport } from "@/lib/analytics/reports";
 
 /** Phase 6: purchase and raw material inventory reports (same views and permissions as the screens). */
@@ -14,7 +15,8 @@ export const purchaseReports: { id: string; label: string; description: string; 
   { id: "rm_current_stock", label: "Current raw material stock", description: "Available, reserved, on hold and issued stock per material, with minimum level and value.", any: STOCK, filters: ["material", "category"], current: true, group: "Inventory" },
   { id: "reel_register", label: "Paper reel stock register", description: "Every kraft reel in stock: specification, supplier, age, location, original and current weight.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "gsm_wise", label: "GSM-wise stock", description: "Kraft paper in stock grouped by GSM.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
-  { id: "bf_wise", label: "BF-wise stock", description: "Kraft paper in stock grouped by bursting factor.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
+  { id: "kind_wise", label: "Paper type stock (SK / VK)", description: "Kraft paper in stock: Semi Kraft vs Virgin Kraft.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
+  { id: "bf_wise", label: "BF-wise stock", description: "Kraft paper in stock grouped by bursting factor and paper type (16 BF SK, 18 BF VK …).", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "width_wise", label: "Width-wise stock", description: "Kraft paper in stock grouped by reel width.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "supplier_purchase", label: "Supplier-wise purchase", description: "Goods accepted per supplier in the period (by GRN date) with value, rejections, payments and outstanding.", any: PUR, filters: ["supplier", "material"], group: "Purchase" },
   { id: "po_pending", label: "Purchase orders pending", description: "Open PO lines with quantity still to be received, expected date and pending value.", any: PUR, filters: ["supplier", "material"], current: true, group: "Purchase" },
@@ -47,22 +49,33 @@ async function lots(supabase: SupabaseClient, f: AFilters, paper?: boolean) {
   const { data } = await q;
   return (data ?? []).filter(lotFilter(f)) as Record<string, unknown>[];
 }
-function groupPaper(rows: Record<string, unknown>[], key: string, label: string): { columns: MgmtCol[]; rows: Row[]; totals: Record<string, string | number | null> } {
-  const m = new Map<string, Row>();
+type GroupKey = { k: string; label: string; sort: number[] };
+const kindOf = (l: Record<string, unknown>) => String(l.paper_type ?? l.paper_kind ?? "");
+const byGsm = (l: Record<string, unknown>): GroupKey => l.gsm == null ? { k: "—", label: "—", sort: [1e9] } : { k: String(n(l.gsm)), label: `${n(l.gsm)} GSM`, sort: [n(l.gsm)] };
+// one group per BF and paper type, the way the Excel register has a tab for "16 BF SK", "18BF VK" …
+const byBfKind = (l: Record<string, unknown>): GroupKey => {
+  const bf = l.bf == null ? null : n(l.bf), kind = kindOf(l);
+  return { k: `${bf ?? "—"}|${kind}`, label: [bf === null ? "No BF" : `${bf} BF`, kind].filter(Boolean).join(" "), sort: [bf ?? 1e9, kind === "SK" ? 0 : kind === "VK" ? 1 : 2] };
+};
+const byWidth = (l: Record<string, unknown>): GroupKey => l.reel_size_mm == null ? { k: "—", label: "—", sort: [1e9] } : { k: String(n(l.reel_size_mm)), label: fmtWidth(l.reel_size_mm), sort: [n(l.reel_size_mm)] };
+
+function groupPaper(rows: Record<string, unknown>[], keyOf: (l: Record<string, unknown>) => GroupKey, label: string): { columns: MgmtCol[]; rows: Row[]; totals: Record<string, string | number | null> } {
+  const m = new Map<string, { row: Row; sort: number[] }>();
   for (const l of rows) {
-    const k = l[key] === null || l[key] === undefined ? "—" : String(Number(l[key]));
-    const r = m.get(k) ?? { [key]: k, reels: 0, stock: 0, available: 0, reserved: 0, hold: 0, value: l.rate === null ? null : 0 };
+    const g = keyOf(l);
+    const e = m.get(g.k) ?? { row: { group: g.label, reels: 0, stock: 0, available: 0, reserved: 0, hold: 0, value: l.rate === null ? null : 0 }, sort: g.sort };
+    const r = e.row;
     r.reels = n(r.reels) + 1; r.stock = r2(n(r.stock) + n(l.stock_balance)); r.available = r2(n(r.available) + n(l.available)); r.reserved = r2(n(r.reserved) + n(l.reserved_balance));
     r.hold = r2(n(r.hold) + (l.quality_status === "accepted" ? 0 : n(l.store_balance)));
     if (r.value !== null) r.value = r2(n(r.value) + n(l.stock_value));
-    m.set(k, r);
+    m.set(g.k, e);
   }
-  const out = [...m.values()].sort((a, b) => (Number(a[key]) || 0) - (Number(b[key]) || 0));
+  const out = [...m.values()].sort((a, b) => { for (let i = 0; i < Math.max(a.sort.length, b.sort.length); i++) { const d = (a.sort[i] ?? 0) - (b.sort[i] ?? 0); if (d) return d; } return 0; }).map((e) => e.row);
   const hasVal = out.some((r) => r.value !== null);
   return {
-    columns: [{ key, label, type: "text" }, { key: "reels", label: "Reels", type: "number" }, { key: "stock", label: "Stock kg", type: "number" }, { key: "available", label: "Available kg", type: "number" },
+    columns: [{ key: "group", label, type: "text" }, { key: "reels", label: "Reels", type: "number" }, { key: "stock", label: "Stock kg", type: "number" }, { key: "available", label: "Available kg", type: "number" },
       { key: "reserved", label: "Reserved kg", type: "number" }, { key: "hold", label: "On hold kg", type: "number" }, ...(hasVal ? [{ key: "value", label: "Value", type: "inr" as const }] : [])],
-    rows: out, totals: totals(out, "Total", key, ["reels", "stock", "available", "reserved", "hold", ...(hasVal ? ["value"] : [])]),
+    rows: out, totals: totals(out, "Total", "group", ["reels", "stock", "available", "reserved", "hold", ...(hasVal ? ["value"] : [])]),
   };
 }
 
@@ -99,20 +112,21 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
     case "reel_register": {
       const ls = await lots(supabase, f, true);
       const hasVal = ls.some((l) => l.rate !== null);
-      const rows: Row[] = ls.map((l) => ({ reel: String(l.lot_number), href: `/materials/reels/${l.id}`, mill: (l.supplier_reel_number as string) ?? "", material: String(l.material_name),
-        gsm: l.gsm === null ? null : n(l.gsm), bf: l.bf === null ? null : n(l.bf), width: l.reel_size_mm === null ? null : n(l.reel_size_mm), supplier: (l.supplier_name as string) ?? "",
+      const rows: Row[] = ls.map((l) => ({ reel: String(l.lot_number), href: `/materials/reels/${l.id}`, mill: (l.supplier_reel_number as string) ?? "", material: String(l.material_name), kind: kindOf(l),
+        gsm: l.gsm === null ? null : n(l.gsm), bf: l.bf === null ? null : n(l.bf), width: l.reel_size_mm === null ? "" : fmtWidth(l.reel_size_mm), supplier: (l.supplier_name as string) ?? "",
         received: String(l.received_date), age: n(l.age_days), location: (l.location_name as string) ?? "", original: n(l.received_quantity), current: n(l.remaining),
         available: n(l.available), status: String(l.status).replace(/_/g, " "), ...(hasVal ? { rate: n(l.rate), value: n(l.stock_value) } : {}) }));
       return { id, title, rows, totals: totals(rows, "Total", "reel", ["original", "current", "available", ...(hasVal ? ["value"] : [])]),
-        columns: [{ key: "reel", label: "Reel reference", type: "text", link: "href" }, { key: "mill", label: "Mill reel", type: "text" }, { key: "material", label: "Material", type: "text" },
-          { key: "gsm", label: "GSM", type: "number" }, { key: "bf", label: "BF", type: "number" }, { key: "width", label: "Width mm", type: "number" }, { key: "supplier", label: "Supplier", type: "text" },
+        columns: [{ key: "reel", label: "AP no.", type: "text", link: "href" }, { key: "mill", label: "Mill reel", type: "text" }, { key: "material", label: "Material", type: "text" }, { key: "kind", label: "Type", type: "text" },
+          { key: "gsm", label: "GSM", type: "number" }, { key: "bf", label: "BF", type: "number" }, { key: "width", label: "Width", type: "text" }, { key: "supplier", label: "Supplier", type: "text" },
           { key: "received", label: "Received", type: "date" }, { key: "age", label: "Age (days)", type: "number" }, { key: "location", label: "Location", type: "text" },
           { key: "original", label: "Original kg", type: "number" }, { key: "current", label: "Current kg", type: "number" }, { key: "available", label: "Available kg", type: "number" },
           { key: "status", label: "Status", type: "text" }, ...(hasVal ? [{ key: "rate", label: "Rate", type: "inr" as const }, { key: "value", label: "Value", type: "inr" as const }] : [])] };
     }
-    case "gsm_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), "gsm", "GSM") };
-    case "bf_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), "bf", "BF") };
-    case "width_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), "reel_size_mm", "Width mm") };
+    case "gsm_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byGsm, "GSM") };
+    case "bf_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byBfKind, "BF / paper type"), note: "SK = Semi Kraft, VK = Virgin Kraft." };
+    case "kind_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), (l) => { const k = kindOf(l); return { k, label: k === "SK" ? "Semi Kraft (SK)" : k === "VK" ? "Virgin Kraft (VK)" : "Type not set", sort: [k === "SK" ? 0 : k === "VK" ? 1 : 2] }; }, "Paper type") };
+    case "width_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byWidth, "Width") };
     case "consumables_stock": {
       const ls = await lots(supabase, f, false);
       const hasVal = ls.some((l) => l.rate !== null);
@@ -134,7 +148,7 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
       const ls = (await lots(supabase, f)).filter((l) => n(l.stock_balance) > 0).map((l) => ({ l, idle: Math.floor((now - new Date(String(l.last_movement_at ?? l.created_at)).getTime()) / 86400000) }))
         .filter((x) => x.idle >= days).sort((a, b) => b.idle - a.idle);
       const hasVal = ls.some((x) => x.l.rate !== null);
-      const rows: Row[] = ls.map(({ l, idle }) => ({ lot: String(l.lot_number), href: `/materials/reels/${l.id}`, material: String(l.material_name), spec: [l.gsm && `${n(l.gsm)} GSM`, l.bf && `${n(l.bf)} BF`, l.reel_size_mm && `${n(l.reel_size_mm)} mm`].filter(Boolean).join(" · "),
+      const rows: Row[] = ls.map(({ l, idle }) => ({ lot: String(l.lot_number), href: `/materials/reels/${l.id}`, material: String(l.material_name), spec: [kindOf(l), l.gsm && `${n(l.gsm)} GSM`, l.bf && `${n(l.bf)} BF`, l.reel_size_mm && fmtWidth(l.reel_size_mm)].filter(Boolean).join(" · "),
         supplier: (l.supplier_name as string) ?? "", received: String(l.received_date), age: n(l.age_days), last: String(l.last_movement_at ?? ""), idle, stock: n(l.stock_balance),
         bucket: idle >= 365 ? "Over 1 year" : idle >= 180 ? "180–365 days" : `${days}–180 days`, ...(hasVal ? { value: n(l.stock_value) } : {}) }));
       return { id, title, rows, totals: totals(rows, "Total", "lot", ["stock", ...(hasVal ? ["value"] : [])]), note: `No movement for ${days} days or more (setting “inventory.slow_moving_days”).`,

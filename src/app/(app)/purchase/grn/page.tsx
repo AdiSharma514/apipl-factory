@@ -23,7 +23,7 @@ export default async function GrnListPage({ searchParams }: { searchParams: Prom
   const { data } = await q;
   return (
     <div className="mx-auto max-w-[1500px]">
-      <PageHeader eyebrow="Purchase" title="Goods receipts (GRN)" description="Draft → Received (reel references given) → Quality inspection → Accepted / Partially accepted / Rejected → stock updated."
+      <PageHeader eyebrow="Purchase" title="Goods receipts (GRN)" description="Draft → Received (AP numbers given) → Quality inspection → Accepted / Partially accepted / Rejected → stock updated."
         actions={ctx.can("grn.manage") && <Button asChild><Link href="/purchase/grn/new"><Plus /> Receive goods</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/grn?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">

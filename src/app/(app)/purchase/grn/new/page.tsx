@@ -29,10 +29,11 @@ export default async function NewGrnPage({ searchParams }: { searchParams: Promi
       </div>
     );
   }
-  const [{ data: po }, { data: items }, { data: locs }] = await Promise.all([
+  const [{ data: po }, { data: items }, { data: locs }, { data: nextReel }] = await Promise.all([
     supabase.from("v_purchase_orders").select("*").eq("id", sp.po).maybeSingle(),
     supabase.from("v_po_items").select("*").eq("po_id", sp.po).order("line_no"),
     supabase.from("rm_storage_locations").select("id, location_code, location_name").eq("is_active", true).order("location_code"),
+    supabase.rpc("next_reel_number_preview"),
   ]);
   if (!po) return <p className="p-6 text-sm">Purchase order not found.</p>;
   if (!["approved", "partially_received"].includes(po.status)) return <p className="p-6 text-sm">PO {po.po_number} is {String(po.status).replace(/_/g, " ")} — goods can be received only on approved POs.</p>;
@@ -41,9 +42,10 @@ export default async function NewGrnPage({ searchParams }: { searchParams: Promi
   const loc = (code: string) => (locs ?? []).find((l) => l.location_code === code)?.id;
   return (
     <div className="mx-auto max-w-[1500px]">
-      <PageHeader eyebrow="Purchase" title={`Goods receipt against ${po.po_number}`} description="Enter every paper reel separately with its mill reel number and weights. Consumables are entered as quantity and batch." />
+      <PageHeader eyebrow="Purchase" title={`Goods receipt against ${po.po_number}`} description="Enter every paper reel separately with its AP number, mill reel number and weights. Consumables are entered as quantity and batch." />
       <GrnForm poId={po.id} poNumber={po.po_number} supplier={po.supplier_name} lines={lines}
-        locations={(locs ?? []).map((l) => ({ value: l.id, label: l.location_name }))} defaultPaperLoc={loc("PAPER-GODOWN")} defaultConsLoc={loc("CONSUMABLES")} />
+        locations={(locs ?? []).map((l) => ({ value: l.id, label: l.location_name }))} defaultPaperLoc={loc("PAPER-GODOWN")} defaultConsLoc={loc("CONSUMABLES")}
+        nextReel={typeof nextReel === "string" ? nextReel : undefined} reelPrefix={typeof nextReel === "string" ? nextReel.replace(/\d+$/, "") : "AP-"} />
     </div>
   );
 }

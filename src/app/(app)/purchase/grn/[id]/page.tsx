@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fmtInches, fmtWidth } from "@/lib/units";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -54,20 +55,20 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
       {g.status === "received" && ctx.can("grn.manage") ? (
         <Panel title="Quality inspection" description="Only accepted quantity goes into available inventory.">
           <InspectionForm grnId={g.id} reels={rl.map((r) => ({ id: r.id, reel_code: r.reel_code, supplier_reel_number: r.supplier_reel_number, material: r.material_name,
-            spec: [`${Number(r.gsm)} GSM`, r.bf && `${Number(r.bf)} BF`, `${Number(r.reel_width_mm)} mm`].filter(Boolean).join(" · "), net: Number(r.net_weight) }))}
+            spec: [`${Number(r.gsm)} GSM`, r.bf && `${Number(r.bf)} BF`, fmtWidth(r.reel_width_mm)].filter(Boolean).join(" · "), net: Number(r.net_weight) }))}
             items={it.filter((i) => !i.is_paper).map((i) => ({ id: i.id, material: i.material_name, received: Number(i.received_qty), unit: i.unit_code ?? "", batch: i.batch_number }))} />
         </Panel>
       ) : rl.length > 0 && (
-        <Panel title={`Reels (${rl.length})`} description={g.status === "draft" ? "Reel references are given when the GRN is marked received." : undefined}>
+        <Panel title={`Reels (${rl.length})`} description={g.status === "draft" ? "Reels without a typed AP number get the next number when the GRN is marked received." : undefined}>
           <div className="overflow-x-auto"><table className="data-table min-w-[1000px] text-sm">
-            <thead><tr><th>Reel reference</th><th>Mill reel</th><th>Material</th><th>Layer</th>
+            <thead><tr><th>AP no.</th><th>Mill reel</th><th>Material</th><th>Layer</th>
               <th className="text-right">GSM</th><th className="text-right">BF</th><th className="text-right">Width</th><th className="text-right">Gross</th>
               <th className="text-right">Core</th><th className="text-right">Net</th><th>Location</th><th>Quality</th></tr></thead>
             <tbody>{rl.map((r) => (
               <tr key={r.id} className="border-b last:border-0">
                 <td className="py-1.5 font-medium">{r.lot_id ? <Link className="text-primary hover:underline" href={`/materials/reels/${r.lot_id}`}>{r.reel_code}</Link> : r.reel_code ?? <span className="text-muted-foreground">on receipt</span>}</td>
                 <td className="text-xs">{r.supplier_reel_number ?? ""}</td><td className="text-xs">{r.material_name}</td><td className="text-xs">{r.paper_layer ?? ""}</td>
-                <td className="text-right tabular-nums">{Number(r.gsm)}</td><td className="text-right tabular-nums">{r.bf ? Number(r.bf) : "—"}</td><td className="text-right tabular-nums">{Number(r.reel_width_mm)}</td>
+                <td className="text-right tabular-nums">{Number(r.gsm)}</td><td className="text-right tabular-nums">{r.bf ? Number(r.bf) : "—"}</td><td className="text-right tabular-nums">{fmtInches(r.reel_width_mm)}<div className="text-xs text-muted-foreground">{Math.round(Number(r.reel_width_mm))} mm</div></td>
                 <td className="text-right tabular-nums">{qty(r.gross_weight)}</td><td className="text-right tabular-nums">{qty(r.core_weight)}</td><td className="text-right font-medium tabular-nums">{qty(r.net_weight)}</td>
                 <td className="text-xs">{r.location_name ?? ""}</td><td><StatusPill meta={qualityStatus} status={r.quality_status} />{r.rejection_reason && <div className="text-xs text-muted-foreground">{r.rejection_reason}</div>}</td></tr>))}</tbody></table></div>
           {inspected && <p className="mt-2 text-xs text-muted-foreground">Rejected reels are not in stock. Return them to the supplier against this GRN.</p>}
