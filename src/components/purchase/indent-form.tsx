@@ -48,6 +48,8 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
   }));
   const categoryName = (id: string) => categories.find((c) => c.value === id)?.label;
   const isPaper = (l: Line) => materials.find((m) => m.id === l.material_id)?.is_paper ?? categories.find((c) => c.value === l.category_id)?.is_paper ?? false;
+  // GSM / BF / width only matter for paper: the columns show only when a line is paper
+  const anyPaper = lines.some((l) => isPaper(l));
 
   function save() {
     setError(null);
@@ -81,7 +83,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
         <table className="data-table min-w-[1100px] text-sm">
           <thead><tr>
             <th className="w-8 px-2">#</th><th>Material (or category)</th><th>Description</th>
-            <th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th><th className="w-28">Quantity</th>
+            {anyPaper && <><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th></>}<th className="w-28">Quantity</th>
             <th className="w-28">Unit</th><th>Preferred supplier</th><th className="w-10" /></tr></thead>
           <tbody>
             {lines.map((l, i) => (
@@ -94,9 +96,10 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
                     <option value="">Category…</option>{categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</NativeSelect>}
                 </td>
                 <td className="py-1.5 pr-2"><Input value={l.description} onChange={(e) => set(i, "description", e.target.value)} /></td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} /></td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} /></td>
-                <td className="py-1.5 pr-2">{isPaper(l) ? <WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /> : <Input disabled value="" aria-label={`Width line ${i + 1}`} />}</td>
+                {anyPaper && (isPaper(l) ? <>
+                <td className="py-1.5 pr-2"><Input type="number" value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} aria-label={`GSM line ${i + 1}`} /></td>
+                <td className="py-1.5 pr-2"><Input type="number" value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} aria-label={`BF line ${i + 1}`} /></td>
+                <td className="py-1.5 pr-2"><WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /></td></> : <td colSpan={3} className="py-1.5 pr-2 text-xs text-muted-foreground">Not paper — no GSM / BF / width</td>)}
                 <td className="py-1.5 pr-2"><Input type="number" min={0} value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} aria-label="Quantity" /></td>
                 <td className="py-1.5 pr-2"><NativeSelect value={l.unit_id} onChange={(e) => set(i, "unit_id", e.target.value)}><option value="">Default</option>{units.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</NativeSelect></td>
                 <td className="py-1.5 pr-2"><SearchSelect aria-label="Preferred supplier" value={l.preferred_supplier_id} onChange={(val) => set(i, "preferred_supplier_id", val)} allowClear placeholder="—" options={suppliers} /></td>

@@ -57,6 +57,8 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
   const totals = useMemo(() => lines.reduce((t, l) => { const c = calc(l); return { tax: t.tax + c.tax, gst: t.gst + c.gst }; }, { tax: 0, gst: 0 }), [lines]);
   const grand = totals.tax + totals.gst + Number(h.freight_charges || 0) + Number(h.other_charges || 0);
   const paper = (l: PoLine) => materials.find((m) => m.id === l.material_id)?.is_paper ?? false;
+  // GSM / BF / width only matter for paper: the columns show only when a line is paper
+  const anyPaper = lines.some((l) => paper(l));
 
   function save() {
     setError(null);
@@ -97,7 +99,7 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="data-table min-w-[1250px] text-sm">
           <thead><tr>
-            <th className="w-8 px-2">#</th><th>Material</th><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th>
+            <th className="w-8 px-2">#</th><th>Material</th>{anyPaper && <><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th></>}
             <th className="w-28">Quantity</th><th className="w-28">Rate ₹</th><th className="w-20">Disc %</th><th className="w-20">GST %</th>
             <th className="w-28 text-right">Taxable</th><th className="w-28 text-right">Total</th><th className="w-10" /></tr></thead>
           <tbody>
@@ -105,13 +107,14 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
               <tr key={i} className="border-b align-top last:border-0">
                 <td className="px-2 py-2 text-xs text-muted-foreground">{i + 1}</td>
                 <td className="py-1.5 pr-2">
-                  <SearchSelect value={l.material_id} onChange={(val) => set(i, "material_id", val)} disabled={!!l.received} aria-label="Material" placeholder="Select material…"
+                  <SearchSelect value={l.material_id} onChange={(val) => set(i, "material_id", val)} disabled={!!l.received} aria-label={`Material line ${i + 1}`} placeholder="Select material…"
                     searchPlaceholder="Search name, GSM, BF…" options={materials.map((m) => materialOption({ id: m.id, material_name: m.name, material_code: m.code, gsm: m.gsm, bf: m.bf }))} />
                   <div className="mt-0.5 text-xs text-muted-foreground">{l.indent_label ? `From ${l.indent_label}` : "Direct (no indent)"}{l.received ? ` · ${l.received} received` : ""}</div>
                 </td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} /></td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} /></td>
-                <td className="py-1.5 pr-2">{paper(l) ? <WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /> : <Input disabled value="" aria-label={`Width line ${i + 1}`} />}</td>
+                {anyPaper && (paper(l) ? <>
+                <td className="py-1.5 pr-2"><Input type="number" value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} aria-label={`GSM line ${i + 1}`} /></td>
+                <td className="py-1.5 pr-2"><Input type="number" value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} aria-label={`BF line ${i + 1}`} /></td>
+                <td className="py-1.5 pr-2"><WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /></td></> : <td colSpan={3} className="py-1.5 pr-2 text-xs text-muted-foreground">Not paper — no GSM / BF / width</td>)}
                 <td className="py-1.5 pr-2"><Input type="number" min={0} value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} aria-label="Quantity" /></td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} step="0.01" value={l.rate} onChange={(e) => set(i, "rate", e.target.value)} aria-label="Rate" /></td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} max={100} value={l.discount_pct} onChange={(e) => set(i, "discount_pct", e.target.value)} /></td>

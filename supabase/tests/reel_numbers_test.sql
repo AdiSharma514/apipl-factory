@@ -239,6 +239,17 @@ select pt.check('wire stock 35 kg in two lots', (select sum(received_quantity) =
 select pt.fails('paper cannot come in as an item', :SK::uuid, $q$select public.stock_inward(jsonb_build_object('kind', 'item', 'quantity', 10, 'material_id', (select id from public.materials where material_name = 'Kraft 120 GSM 18 BF SK')))$q$, 'Paper reel tab');
 select pt.check('same request twice saves once', pt.val(:SK::uuid, $q$select (public.stock_inward(('{"kind": "item", "quantity": 5, "client_request_id": "11111111-2222-3333-4444-555555555555", "material_id": "' || (select id from public.materials where material_name = 'Firewood') || '"}')::jsonb) ->> 'id')
   = (public.stock_inward(('{"kind": "item", "quantity": 5, "client_request_id": "11111111-2222-3333-4444-555555555555", "material_id": "' || (select id from public.materials where material_name = 'Firewood') || '"}')::jsonb) ->> 'id')$q$) = 'true');
+
+-- GSM / BF only for paper
+select pt.ok('starch saved with GSM / BF typed by mistake', :SK::uuid, $q$select public.save_material(null, jsonb_build_object('material_name', 'Maize starch', 'category_id', (select id from public.material_categories where code = 'starch'),
+  'unit_id', (select id from public.units where code = 'KG'), 'gsm', 120, 'bf', 18, 'reel_size_mm', 1000, 'paper_kind', 'SK', 'paper_grade', 'A'))$q$);
+select pt.check('starch keeps no GSM, BF, width, grade or type', (select m.gsm is null and m.bf is null and m.reel_size_mm is null and m.paper_kind is null and m.paper_grade is null from public.materials m where m.material_name = 'Maize starch'));
+select pt.check('paper keeps its GSM / BF', (select m.gsm = 120 and m.bf = 18 from public.materials m where m.material_name = 'Kraft 120 GSM 18 BF SK'));
+select pt.ok('starch on a PO line with GSM / BF', :OWN::uuid, $q$select public.save_purchase_order(null, jsonb_build_object('supplier_id', pt.id('SUP')),
+  jsonb_build_array(jsonb_build_object('material_id', (select id from public.materials where material_name = 'Maize starch'), 'quantity', 500, 'rate', 30, 'gst_pct', 18, 'gsm', 120, 'bf', 18, 'reel_width_mm', 1000)))$q$);
+select pt.check('PO line for starch has no GSM / BF / width', (select i.gsm is null and i.bf is null and i.reel_width_mm is null from public.purchase_order_items i join public.materials m on m.id = i.material_id where m.material_name = 'Maize starch'));
+select pt.ok('starch stock entered with GSM / BF', :SK::uuid, $q$select public.receive_material(jsonb_build_object('material_id', (select id from public.materials where material_name = 'Maize starch'), 'quantity', 50, 'rate', 30, 'gsm', 120, 'bf', 18, 'reel_size_mm', 1000))$q$);
+select pt.check('starch lot has no GSM / BF / width', (select bool_and(l.gsm is null and l.bf is null and l.reel_size_mm is null) from public.material_lots l join public.materials m on m.id = l.material_id where m.material_name = 'Maize starch'));
 \set QUIET off
 select n, case when passed then 'PASS' else 'FAIL' end as result, name, left(coalesce(detail, ''), 110) as detail from pt.results order by n;
 select count(*) filter (where passed) as passed, count(*) filter (where not passed) as failed from pt.results;
