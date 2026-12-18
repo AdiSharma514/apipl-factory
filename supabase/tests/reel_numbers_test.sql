@@ -202,6 +202,43 @@ select pt.check('LWC reel stored: type LWC, BF empty, rate 52', (select paper_ki
 select pt.ok('material can be set to LWC', :SK::uuid, $q$select public.save_material(null, '{"material_name": "LWC 180", "category": "kraft_paper", "gsm": 180, "paper_kind": "lwc"}')$q$);
 select pt.check('LWC material saved', (select paper_kind from public.materials where material_name = 'LWC 180') = 'LWC');
 select pt.check('other paper types still refused', pt.try($q$update public.materials set paper_kind = 'XX' where material_name = 'LWC 180'$q$) like '%paper_kind_check%');
+
+-- stock inward, one entry at a time
+select pt.check('categories for every kind of store stock', (select count(*) from public.material_categories where code in ('bundling_strap', 'firewood', 'spare_parts', 'electrical', 'mechanical', 'hardware')) = 6
+  and (select name from public.material_categories where code = 'gum') = 'Gum / glue'
+  and (select attribute_keys from public.material_categories where code = 'stitching_wire') @> array['wire_type', 'gauge']
+  and (select count(*) from public.units where code in ('LTR', 'ROLL', 'PKT', 'SET', 'BAG')) = 5);
+create table pt.inw (tag text, r jsonb);
+grant all on pt.inw to authenticated;
+select pt.ok('reel inward with the label number 70001 (new mill name)', :SK::uuid, $q$insert into pt.inw select 'r1', public.stock_inward('{"kind": "reel", "lot_number": "70001", "paper_kind": "SK", "gsm": 120, "bf": 18, "width_mm": 1117.6, "weight_kg": 520, "supplier_name": "Om Paper Mills", "invoice_number": "OM/77", "supplier_reel_number": "M-55", "remarks": "wet core"}')$q$);
+select pt.check('reel AP-70001 stored on the existing SK 120/18 material, new supplier created',
+  (select l.paper_kind = 'SK' and l.received_quantity = 520 and l.reel_size_mm = 1117.6 and l.supplier_reel_number = 'M-55' and l.remarks = 'wet core' and m.material_name = 'Kraft 120 GSM 18 BF SK' and s.supplier_name = 'Om Paper Mills'
+     from public.material_lots l join public.materials m on m.id = l.material_id join public.suppliers s on s.id = l.supplier_id where l.lot_number = 'AP-70001')
+  and (select (r->>'supplier_created')::boolean and not (r->>'material_created')::boolean from pt.inw where tag = 'r1')
+  and app_private.bucket_balance((select id from public.material_lots where lot_number = 'AP-70001'), 'store') = 520);
+select pt.ok('next reel with blank number', :SK::uuid, $q$insert into pt.inw select 'r2', public.stock_inward('{"kind": "reel", "paper_kind": "VK", "gsm": 200, "bf": 22, "width_mm": 1270, "weight_kg": 610, "supplier_name": "om paper mills"}')$q$);
+select pt.check('blank number → AP-70002; new VK 200/22 material; same supplier reused',
+  (select r->>'lot_number' = 'AP-70002' and (r->>'material_created')::boolean and not (r->>'supplier_created')::boolean from pt.inw where tag = 'r2'));
+select pt.ok('LWC reel (BF ignored)', :SK::uuid, $q$insert into pt.inw select 'r3', public.stock_inward('{"kind": "reel", "paper_kind": "LWC", "gsm": 180, "bf": 16, "width_mm": 1168.4, "weight_kg": 300}')$q$);
+select pt.check('LWC reel stored without BF', (select bf is null and paper_kind = 'LWC' from public.material_lots where id = (select (r->>'id')::uuid from pt.inw where tag = 'r3')));
+select pt.fails('same AP number again', :SK::uuid, $q$select public.stock_inward('{"kind": "reel", "lot_number": "AP-70001", "paper_kind": "SK", "gsm": 120, "bf": 18, "width_mm": 1117.6, "weight_kg": 500}')$q$, 'already');
+select pt.fails('SK reel needs BF', :SK::uuid, $q$select public.stock_inward('{"kind": "reel", "paper_kind": "SK", "gsm": 120, "width_mm": 1117.6, "weight_kg": 500}')$q$, 'BF');
+select pt.fails('reel needs a weight', :SK::uuid, $q$select public.stock_inward('{"kind": "reel", "paper_kind": "SK", "gsm": 120, "bf": 18, "width_mm": 1117.6}')$q$, 'weight');
+select pt.fails('production user cannot enter stock', :PROD::uuid, $q$select public.stock_inward('{"kind": "reel", "paper_kind": "SK", "gsm": 120, "bf": 18, "width_mm": 1117.6, "weight_kg": 500}')$q$, 'permission');
+select pt.ok('new item: stitching wire with its type', :SK::uuid, $q$insert into pt.inw select 'w', public.stock_inward(jsonb_build_object('kind', 'item', 'quantity', 25, 'rate', 92, 'batch_number', 'B-9',
+  'new_material', jsonb_build_object('material_name', 'Stitching wire 18 G galvanised', 'category_id', (select id from public.material_categories where code = 'stitching_wire'),
+     'unit_id', (select id from public.units where code = 'KG'), 'attributes', '{"wire_type": "Galvanised", "gauge": "18"}'::jsonb)))$q$);
+select pt.check('stitching wire item created with its type and 25 kg in stock',
+  (select m.attributes->>'wire_type' = 'Galvanised' and l.received_quantity = 25 and l.batch_number = 'B-9' and l.lot_number like 'LOT-%'
+     from public.material_lots l join public.materials m on m.id = l.material_id where l.id = (select (r->>'id')::uuid from pt.inw where tag = 'w')));
+select pt.ok('new item: firewood for the boiler, 2,000 kg', :SK::uuid, $q$select public.stock_inward(jsonb_build_object('kind', 'item', 'quantity', 2000, 'rate', 6.5, 'supplier_name', 'Shiv Timber',
+  'new_material', jsonb_build_object('material_name', 'Firewood', 'category_id', (select id from public.material_categories where code = 'firewood'), 'unit_id', (select id from public.units where code = 'KG'))))$q$);
+select pt.ok('existing item again (same wire), 10 kg more', :SK::uuid, $q$select public.stock_inward(jsonb_build_object('kind', 'item', 'quantity', 10,
+  'material_id', (select id from public.materials where material_name = 'Stitching wire 18 G galvanised')))$q$);
+select pt.check('wire stock 35 kg in two lots', (select sum(received_quantity) = 35 and count(*) = 2 from public.material_lots l join public.materials m on m.id = l.material_id where m.material_name = 'Stitching wire 18 G galvanised'));
+select pt.fails('paper cannot come in as an item', :SK::uuid, $q$select public.stock_inward(jsonb_build_object('kind', 'item', 'quantity', 10, 'material_id', (select id from public.materials where material_name = 'Kraft 120 GSM 18 BF SK')))$q$, 'Paper reel tab');
+select pt.check('same request twice saves once', pt.val(:SK::uuid, $q$select (public.stock_inward(('{"kind": "item", "quantity": 5, "client_request_id": "11111111-2222-3333-4444-555555555555", "material_id": "' || (select id from public.materials where material_name = 'Firewood') || '"}')::jsonb) ->> 'id')
+  = (public.stock_inward(('{"kind": "item", "quantity": 5, "client_request_id": "11111111-2222-3333-4444-555555555555", "material_id": "' || (select id from public.materials where material_name = 'Firewood') || '"}')::jsonb) ->> 'id')$q$) = 'true');
 \set QUIET off
 select n, case when passed then 'PASS' else 'FAIL' end as result, name, left(coalesce(detail, ''), 110) as detail from pt.results order by n;
 select count(*) filter (where passed) as passed, count(*) filter (where not passed) as failed from pt.results;

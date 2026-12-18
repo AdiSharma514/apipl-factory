@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { fmtWidth } from "@/lib/units";
 import Link from "next/link";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/analytics/ui";
@@ -36,7 +38,10 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
         <Facts items={[["Issued", istDateTime(i.issue_date)], ["Issued by", i.issued_by_name], ["Operation", i.process_name ? `${i.operation_sequence}. ${i.process_name}` : null], ["Machine", i.machine_name],
           ["Received by", i.received_by_name], ["Confirmed", i.received_confirmed_at ? `${i.confirmed_by_name ?? ""} · ${istDateTime(i.received_confirmed_at)}` : "Not yet"], ["Remarks", i.remarks]]} />
       </Panel>
-      <Panel title="Lines" description="Open = issued and not yet consumed, wasted or returned.">
+      <Panel title="Lines" description="Open = issued and not yet consumed, wasted or returned."
+        actions={ln.some((l) => l.gsm != null && Number(l.returned_qty) > 0) && (
+          <Button asChild size="sm" variant="outline"><Link href={`/materials/labels?ids=${[...new Set(ln.filter((l) => l.gsm != null && Number(l.returned_qty) > 0).map((l) => l.lot_id))].join(",")}`} target="_blank">
+            <Printer /> Stickers for returned reels</Link></Button>)}>
         <div className="overflow-x-auto"><table className="data-table min-w-[1000px] text-sm">
           <thead><tr><th>#</th><th>Reel / lot</th><th>Material</th><th>Layer</th>
             <th className="text-right">Issued</th><th className="text-right">Consumed</th><th className="text-right">Wastage</th><th className="text-right">Damaged</th>
@@ -51,7 +56,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
       </Panel>
       {canRecord && ln.some((l) => Number(l.open_qty) > 0) && (
         <Panel title="Record consumption, wastage and returns" description="Consumed = went into boxes. Wastage = process waste (trim, set-up). Damaged = spoiled / rejected material. Returned = unused, goes back into store stock.">
-          <ReturnForm issueId={i.id} lines={ln.filter((l) => Number(l.open_qty) > 0).map((l) => ({ id: l.id, label: `${l.lot_number} · ${l.material_name}${l.layer_position ? ` · ${layerNames[l.layer_position]}` : ""}`, open: Number(l.open_qty), unit: l.unit_code ?? "" }))} />
+          <ReturnForm issueId={i.id} lines={ln.filter((l) => Number(l.open_qty) > 0).map((l) => ({ id: l.id, label: `${l.lot_number} · ${l.material_name}${l.layer_position ? ` · ${layerNames[l.layer_position]}` : ""}`, open: Number(l.open_qty), unit: l.unit_code ?? "", lotId: l.lot_id, reel: l.gsm != null }))} />
         </Panel>
       )}
       {(rets ?? []).length > 0 && <Panel title="Recorded">

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { fmtInches, fmtWidth } from "@/lib/units";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,10 +33,12 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
   return (
     <div className="mx-auto max-w-[1500px] space-y-4">
       <PageHeader eyebrow="Goods receipt" title={g.grn_number}
-        actions={ctx.can("grn.manage") && <>
+        actions={<>
+          {["accepted", "partially_accepted"].includes(g.status) && rl.length > 0 && <Button asChild variant="outline"><Link href={`/materials/labels?grn=${g.id}`} target="_blank"><Printer /> Reel stickers</Link></Button>}
+          {ctx.can("grn.manage") && <>
           {g.status === "draft" && <CommandButton label="Mark received" variant="default" run={receiveGrn.bind(null, g.id)}  success="GRN received" />}
           {["draft", "received"].includes(g.status) && <CommandButton label="Cancel GRN" variant="ghost" run={cancelGrn.bind(null, g.id)} reason={{ label: "Reason", required: true }} success="GRN cancelled" />}
-        </>} />
+        </>}</>} />
       <Panel title={g.supplier_name} description={<>PO <Link className="text-primary hover:underline" href={`/purchase/orders/${g.po_id}`}>{g.po_number}</Link></>} actions={<StatusPill meta={grnStatus} status={g.status} />}>
         <Facts items={[["GRN date", istDate(g.grn_date)], ["Invoice", g.invoice_number], ["Invoice date", g.invoice_date ? istDate(g.invoice_date) : null], ["Vehicle", g.vehicle_number],
           ["Received by", g.received_by_name], ["Received at", g.received_at ? istDateTime(g.received_at) : null], ["Inspected by", g.inspected_by_name],

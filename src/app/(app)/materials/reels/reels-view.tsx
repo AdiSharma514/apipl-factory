@@ -1,4 +1,5 @@
 "use client";
+import { Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,7 +89,10 @@ export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApp
               </button>);
           })}
         </div>)}
-      <p className="text-sm"><b>{tot.n}</b> reels · stock <b>{qty(tot.kg)} kg</b> · available <b>{qty(tot.avail)} kg</b>{showVal && <> · value <b>{inr(tot.val, 0)}</b></>}</p>
+      <div className="flex flex-wrap items-center gap-2">
+      {list.length > 0 && <Button asChild size="sm" variant="outline" className="order-last"><Link href={`/materials/labels?ids=${list.slice(0, 100).map((r) => r.id).join(",")}`} target="_blank"><Printer /> Stickers{list.length > 100 ? " (first 100)" : ` (${list.length})`}</Link></Button>}
+      <p className="flex-1 text-sm"><b>{tot.n}</b> reels · stock <b>{qty(tot.kg)} kg</b> · available <b>{qty(tot.avail)} kg</b>{showVal && <> · value <b>{inr(tot.val, 0)}</b></>}</p>
+      </div>
       <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[960px] text-sm">
         <thead><tr><th className="px-3">AP no.</th><th>Type</th>
           <th className="text-right">GSM</th><th className="text-right">BF</th><th className="text-right">Width</th>
