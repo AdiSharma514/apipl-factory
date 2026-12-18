@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { mmToInches } from "@/lib/units";
+import { kindOrder, mmToInches } from "@/lib/units";
 
 /**
  * Reel stock summary in the factory's sheet layout: one block per GSM / BF / type
@@ -12,9 +12,10 @@ export type StockBlock = { key: string; title: string; kind: string; gsm: number
 export type SummaryFilters = { kind?: string; bf?: string; gsm?: string; location?: string; empty?: boolean };
 
 const kindDots = (k: string) => (k === "SK" ? "S.K." : k === "VK" ? "V.K." : "");
-export const blockTitle = (gsm: number, bf: number | null, kind: string) => `${gsm}/${bf ?? "—"} BF ${kindDots(kind)}`.trim();
+/** "100/16 BF S.K." like the stock sheet; LWC has no BF: "180 GSM LWC" */
+export const blockTitle = (gsm: number, bf: number | null, kind: string) => (kind === "LWC" ? `${gsm} GSM LWC` : `${gsm}/${bf ?? "—"} BF ${kindDots(kind)}`.trim());
 /** "180 GSM 22 BF VK" — for file names */
-export const blockFileName = (b: { gsm: number; bf: number | null; kind: string }) => `${b.gsm} GSM${b.bf !== null ? ` ${b.bf} BF` : ""}${b.kind ? ` ${b.kind}` : ""}`;
+export const blockFileName = (b: { gsm: number; bf: number | null; kind: string }) => `${b.gsm} GSM${b.bf !== null && b.kind !== "LWC" ? ` ${b.bf} BF` : ""}${b.kind ? ` ${b.kind}` : ""}`;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export async function buildStockSummary(supabase: SupabaseClient, f: SummaryFilters) {
@@ -43,7 +44,6 @@ export async function buildStockSummary(supabase: SupabaseClient, f: SummaryFilt
     }
     b.byWidth.set(wk, line); blocks.set(key, b);
   }
-  const kindOrder = (k: string) => (k === "SK" ? 0 : k === "VK" ? 1 : 2);
   const out: StockBlock[] = [...blocks.values()].map(({ byWidth, ...b }) => {
     const lines = [...byWidth.values()].sort((a, c) => (a.width_mm ?? 1e9) - (c.width_mm ?? 1e9));
     return { ...b, lines, weight: r3(lines.reduce((s, x) => s + x.weight, 0)), full: lines.reduce((s, x) => s + x.full, 0), part: lines.reduce((s, x) => s + x.part, 0) };

@@ -36,5 +36,8 @@ export function fmtInches(mm: unknown): string {
 export const PAPER_KINDS = [
   { value: "SK", label: "Semi Kraft (SK)" },
   { value: "VK", label: "Virgin Kraft (VK)" },
+  { value: "LWC", label: "LWC (no BF)" },
 ] as const;
-export const paperKindName = (k: unknown) => (k === "SK" ? "Semi Kraft" : k === "VK" ? "Virgin Kraft" : "");
+export const paperKindName = (k: unknown) => (k === "SK" ? "Semi Kraft" : k === "VK" ? "Virgin Kraft" : k === "LWC" ? "LWC" : "");
+/** order used everywhere: SK, VK, LWC, then not set */
+export const kindOrder = (k: unknown) => (k === "SK" ? 0 : k === "VK" ? 1 : k === "LWC" ? 2 : 3);

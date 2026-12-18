@@ -8,12 +8,12 @@ import ExcelJS from "exceljs";
  * Summary sheets ("TOTAL BF WISE…", "Total paper") are ignored.
  */
 export type ParsedReel = {
-  sheet: string; row: number; reel_number: string; paper_kind: "SK" | "VK" | null; gsm: number | null; bf: number | null; width_in: number | null;
+  sheet: string; row: number; reel_number: string; paper_kind: "SK" | "VK" | "LWC" | null; gsm: number | null; bf: number | null; width_in: number | null;
   received_date: string | null; mill: string | null; purchased_kg: number | null; issued_kg: number | null; balance_kg: number | null; remarks: string | null;
   /** why the row will not be imported (empty = will be imported) */
   skip: string | null; warning: string | null;
 };
-export type ParsedSheet = { name: string; kind: "SK" | "VK" | null; bf: number | null; used: boolean; reason?: string; rows: number };
+export type ParsedSheet = { name: string; kind: "SK" | "VK" | "LWC" | null; bf: number | null; used: boolean; reason?: string; rows: number };
 export type ParsedWorkbook = { sheets: ParsedSheet[]; reels: ParsedReel[] };
 
 const SHEET_RE = /(\d{2})\s*-?\s*BF\s*-?\s*(SK|VK)\b/i;
@@ -57,7 +57,7 @@ function date(v: unknown): string | null {
     const d = new Date(Math.round((v - 25569) * 86400000));
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   }
-  const m = text(v).match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/); // dd/mm/yyyy as written in India
+  const m = text(v).match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\.?$/); // dd/mm/yyyy or dd.mm.yyyy. as written in India
   if (!m) return null;
   const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3].length === 2 ? `20${m[3]}` : m[3]);
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
@@ -80,20 +80,27 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
   const reels: ParsedReel[] = [];
 
   for (const ws of wb.worksheets) {
-    const sm = ws.name.match(SHEET_RE);
-    if (!sm) { sheets.push({ name: ws.name, kind: null, bf: null, used: false, reason: "summary sheet — not a BF / SK / VK sheet", rows: 0 }); continue; }
-    const kind = sm[2].toUpperCase() as "SK" | "VK", sheetBf = Number(sm[1]);
+    const sm = ws.name.match(SHEET_RE) ?? (/^\s*LWC\s*$/i.test(ws.name) ? ["LWC", "", "LWC"] : null);
+    if (!sm) { sheets.push({ name: ws.name, kind: null, bf: null, used: false, reason: "summary sheet — not a BF / SK / VK / LWC sheet", rows: 0 }); continue; }
+    // LWC paper has no BF worth keeping
+    const kind = sm[2].toUpperCase() as "SK" | "VK" | "LWC", sheetBf = kind === "LWC" ? null : Number(sm[1]);
     // header row: the first row (in the top 20) that has a "REEL NO." heading
     let headerRow = 0;
     const cols = new Map<Col, number>();
     for (let r = 1; r <= Math.min(20, ws.rowCount) && !headerRow; r++) {
       const row = ws.getRow(r);
+      const above = r > 1 ? ws.getRow(r - 1) : null;
       const found = new Map<Col, number>();
-      row.eachCell({ includeEmpty: false }, (c, ci) => {
-        const t = text(cellValue(c.value));
-        if (!t) return;
+      // headings are often split over two rows ("PURCHESE REEL" above "WT."), so read each column's two cells together
+      const width = Math.max(row.cellCount, above?.cellCount ?? 0);
+      for (let ci = 1; ci <= width; ci++) {
+        const own = text(cellValue(row.getCell(ci).value));
+        if (!own) continue;
+        const up = above ? text(cellValue(above.getCell(ci).value)) : "";
+        // a title row merged across the sheet is not a heading
+        const t = up && !/reel\s*stock|aditi/i.test(up) ? `${up} ${own}` : own;
         for (const [k, re] of HEADERS) if (!found.has(k) && re.test(t)) { found.set(k, ci); break; }
-      });
+      }
       if (found.has("reel")) { headerRow = r; found.forEach((v, k) => cols.set(k, v)); }
     }
     if (!headerRow) { sheets.push({ name: ws.name, kind, bf: sheetBf, used: false, reason: "no REEL NO. heading found", rows: 0 }); continue; }
@@ -104,11 +111,12 @@ export async function parseReelWorkbook(buf: ArrayBuffer, prefix = "AP-"): Promi
       const get = (k: Col) => (cols.has(k) ? cellValue(row.getCell(cols.get(k)!).value) : null);
       const rawReel = get("reel");
       // filler rows of dots / dashes and blank cells count as "no reel number"
-      const reel = /[0-9A-Z]/i.test(text(rawReel)) ? reelNumber(rawReel, prefix) : "";
+      // reel numbers always have digits: "TOTAL", "Total" and rows of dots are not reels
+      const reel = /[0-9]/.test(text(rawReel)) ? reelNumber(rawReel, prefix) : "";
       const purchased = num(get("purchase")), issued = num(get("issue"));
       let balance = num(get("balance"));
       if (balance === null && purchased !== null) balance = Math.round((purchased - (issued ?? 0)) * 1000) / 1000;
-      const gsm = num(get("gsm")), bf = num(get("bf")) ?? sheetBf, width = num(get("size"));
+      const gsm = num(get("gsm")), bf = kind === "LWC" ? null : num(get("bf")) ?? sheetBf, width = num(get("size"));
       const dateV = get("date"), mill = text(get("mill")) || null;
       // total / blank rows have no reel number
       if (!reel) {

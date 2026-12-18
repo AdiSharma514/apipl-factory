@@ -36,7 +36,7 @@ export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApp
       const k = `${bf}|${kind}`, g = m.get(k) ?? { kind, bf, n: 0, kg: 0 };
       g.n += 1; g.kg += Number(r.remaining ?? 0); m.set(k, g);
     }
-    return [...m.values()].sort((a, b) => Number(a.bf || 999) - Number(b.bf || 999) || a.kind.localeCompare(b.kind));
+    return [...m.values()].sort((a, b) => (a.kind === "LWC" ? 1 : 0) - (b.kind === "LWC" ? 1 : 0) || Number(a.bf || 999) - Number(b.bf || 999) || a.kind.localeCompare(b.kind));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, f.status]);
   const list = rows.filter((r) => {
@@ -61,7 +61,7 @@ export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApp
       <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
         <SearchInput value={q} onChange={setQ} placeholder="AP no., mill reel no, GRN, supplier…" />
         <NativeSelect className="w-56" value={f.material} onChange={(e) => set("material", e.target.value)}><option value="">All paper</option>{opts.material.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
-        <NativeSelect className="w-40" value={f.kind} onChange={(e) => set("kind", e.target.value)} aria-label="Paper type"><option value="">SK + VK</option><option value="SK">Semi Kraft (SK)</option><option value="VK">Virgin Kraft (VK)</option></NativeSelect>
+        <NativeSelect className="w-40" value={f.kind} onChange={(e) => set("kind", e.target.value)} aria-label="Paper type"><option value="">All types</option><option value="SK">Semi Kraft (SK)</option><option value="VK">Virgin Kraft (VK)</option><option value="LWC">LWC</option></NativeSelect>
         <NativeSelect className="w-28" value={f.gsm} onChange={(e) => set("gsm", e.target.value)} aria-label="GSM"><option value="">GSM</option>{[...new Set(opts.gsm.map((v) => String(Number(v))))].map((v) => <option key={v} value={v}>{v}</option>)}</NativeSelect>
         <NativeSelect className="w-24" value={f.bf} onChange={(e) => set("bf", e.target.value)} aria-label="BF"><option value="">BF</option>{[...new Set(opts.bf.map((v) => String(Number(v))))].map((v) => <option key={v} value={v}>{v}</option>)}</NativeSelect>
         <Input className="w-28" type="number" placeholder='Width from "' value={f.wmin} onChange={(e) => set("wmin", e.target.value)} aria-label="Width from (inches)" />
@@ -79,7 +79,7 @@ export function ReelsView({ rows, initialMaterial, initial = {}, canHold, canApp
             return (
               <button key={`${g.bf}|${g.kind}`} type="button" onClick={() => setF({ ...f, bf: on ? "" : g.bf, kind: on ? "" : g.kind })}
                 className={`rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${on ? "border-primary bg-primary/10" : "bg-card hover:bg-muted/50"}`}>
-                <span className="font-medium">{g.bf ? `${g.bf} BF` : "No BF"}{g.kind ? ` ${g.kind}` : ""}</span>
+                <span className="font-medium">{g.kind === "LWC" ? "LWC" : `${g.bf ? `${g.bf} BF` : "No BF"}${g.kind ? ` ${g.kind}` : ""}`}</span>
                 <span className="ml-1.5 tabular-nums text-muted-foreground">{g.n} reels · {qty(g.kg)} kg</span>
               </button>);
           })}

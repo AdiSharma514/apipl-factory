@@ -15,7 +15,7 @@ export function SummaryFilters({ f, bf, gsm, locations }: { f: F; bf: number[]; 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 print:hidden">
       <NativeSelect className="w-44" aria-label="Paper type" value={f.kind} onChange={(e) => go({ kind: e.target.value })}>
-        <option value="">SK + VK</option><option value="SK">Semi Kraft (SK)</option><option value="VK">Virgin Kraft (VK)</option></NativeSelect>
+        <option value="">All types</option><option value="SK">Semi Kraft (SK)</option><option value="VK">Virgin Kraft (VK)</option><option value="LWC">LWC</option></NativeSelect>
       <NativeSelect className="w-28" aria-label="BF" value={f.bf} onChange={(e) => go({ bf: e.target.value })}>
         <option value="">All BF</option>{bf.map((x) => <option key={x} value={x}>{x} BF</option>)}</NativeSelect>
       <NativeSelect className="w-32" aria-label="GSM" value={f.gsm} onChange={(e) => go({ gsm: e.target.value })}>

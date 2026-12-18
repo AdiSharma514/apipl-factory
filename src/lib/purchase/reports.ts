@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AFilters, FilterKey } from "@/lib/analytics/filters";
 import { layerNames } from "@/lib/analytics/meta";
-import { fmtWidth } from "@/lib/units";
+import { fmtWidth, kindOrder } from "@/lib/units";
 import type { MgmtCol, MgmtReport } from "@/lib/analytics/reports";
 
 /** Phase 6: purchase and raw material inventory reports (same views and permissions as the screens). */
@@ -15,7 +15,7 @@ export const purchaseReports: { id: string; label: string; description: string; 
   { id: "rm_current_stock", label: "Current raw material stock", description: "Available, reserved, on hold and issued stock per material, with minimum level and value.", any: STOCK, filters: ["material", "category"], current: true, group: "Inventory" },
   { id: "reel_register", label: "Paper reel stock register", description: "Every kraft reel in stock: specification, supplier, age, location, original and current weight.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "gsm_wise", label: "GSM-wise stock", description: "Kraft paper in stock grouped by GSM.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
-  { id: "kind_wise", label: "Paper type stock (SK / VK)", description: "Kraft paper in stock: Semi Kraft vs Virgin Kraft.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
+  { id: "kind_wise", label: "Paper type stock (SK / VK / LWC)", description: "Kraft paper in stock: Semi Kraft, Virgin Kraft and LWC.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "bf_wise", label: "BF-wise stock", description: "Kraft paper in stock grouped by bursting factor and paper type (16 BF SK, 18 BF VK …).", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "width_wise", label: "Width-wise stock", description: "Kraft paper in stock grouped by reel width.", any: STOCK, filters: ["material", "supplier"], current: true, group: "Inventory" },
   { id: "supplier_purchase", label: "Supplier-wise purchase", description: "Goods accepted per supplier in the period (by GRN date) with value, rejections, payments and outstanding.", any: PUR, filters: ["supplier", "material"], group: "Purchase" },
@@ -55,7 +55,8 @@ const byGsm = (l: Record<string, unknown>): GroupKey => l.gsm == null ? { k: "�
 // one group per BF and paper type, the way the Excel register has a tab for "16 BF SK", "18BF VK" …
 const byBfKind = (l: Record<string, unknown>): GroupKey => {
   const bf = l.bf == null ? null : n(l.bf), kind = kindOf(l);
-  return { k: `${bf ?? "—"}|${kind}`, label: [bf === null ? "No BF" : `${bf} BF`, kind].filter(Boolean).join(" "), sort: [bf ?? 1e9, kind === "SK" ? 0 : kind === "VK" ? 1 : 2] };
+  if (kind === "LWC") return { k: "—|LWC", label: "LWC", sort: [1e9, 2] };
+  return { k: `${bf ?? "—"}|${kind}`, label: [bf === null ? "No BF" : `${bf} BF`, kind].filter(Boolean).join(" "), sort: [bf ?? 1e9, kindOrder(kind)] };
 };
 const byWidth = (l: Record<string, unknown>): GroupKey => l.reel_size_mm == null ? { k: "—", label: "—", sort: [1e9] } : { k: String(n(l.reel_size_mm)), label: fmtWidth(l.reel_size_mm), sort: [n(l.reel_size_mm)] };
 
@@ -125,7 +126,7 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
     }
     case "gsm_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byGsm, "GSM") };
     case "bf_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byBfKind, "BF / paper type"), note: "SK = Semi Kraft, VK = Virgin Kraft." };
-    case "kind_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), (l) => { const k = kindOf(l); return { k, label: k === "SK" ? "Semi Kraft (SK)" : k === "VK" ? "Virgin Kraft (VK)" : "Type not set", sort: [k === "SK" ? 0 : k === "VK" ? 1 : 2] }; }, "Paper type") };
+    case "kind_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), (l) => { const k = kindOf(l); return { k, label: k === "SK" ? "Semi Kraft (SK)" : k === "VK" ? "Virgin Kraft (VK)" : k === "LWC" ? "LWC" : "Type not set", sort: [kindOrder(k)] }; }, "Paper type") };
     case "width_wise": return { id, title, ...groupPaper(await lots(supabase, f, true), byWidth, "Width") };
     case "consumables_stock": {
       const ls = await lots(supabase, f, false);
