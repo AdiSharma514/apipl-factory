@@ -21,8 +21,8 @@ export async function purchaseOptions(supabase: Db) {
     materials,
     categories: (cats.data ?? []).map((c) => ({ value: c.id, label: c.name, is_paper: c.is_paper })),
     units: (units.data ?? []).map((u) => ({ value: u.id, label: u.code })),
-    suppliers: (sups.data ?? []).map((s) => ({ value: s.id, label: `${s.supplier_name} (${s.supplier_code})`, state: s.state as string | null, payment_terms: s.payment_terms as string | null })),
+    suppliers: (sups.data ?? []).map((s) => ({ value: s.id, label: s.supplier_name, state: s.state as string | null, payment_terms: s.payment_terms as string | null })),
     jobs: (jobs.data ?? []).map((j) => ({ value: j.id, label: `${j.job_number} — ${j.customer_name}` })),
-    locations: (locs.data ?? []).map((l) => ({ value: l.id, label: `${l.location_code} — ${l.location_name}` })),
+    locations: (locs.data ?? []).map((l) => ({ value: l.id, label: l.location_name })),
   };
 }

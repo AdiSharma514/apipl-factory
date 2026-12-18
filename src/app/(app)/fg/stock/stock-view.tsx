@@ -49,13 +49,13 @@ export function StockView({ lots, stock, locations, initial, perms }: {
     && (!s || [l.receipt_number, l.job_number, l.order_number, l.product_code, l.product_name, l.customer_name].some((v) => v?.toLowerCase().includes(s))));
   const sum = (k: keyof FgLotRow) => shown.reduce((t, l) => t + Number(l[k] ?? 0), 0);
   const opts = (f: (r: FgLotRow) => string) => [...new Set(lots.map(f))].sort().map((v) => ({ value: v, label: v }));
-  const locOpts = locations.map((l) => ({ value: l.id, label: `${l.location_code} — ${l.location_name}` }));
+  const locOpts = locations.map((l) => ({ value: l.id, label: l.location_name }));
 
   const dialog = (() => {
     if (!act) return null;
     const r = act.row;
     const base = { open: true, onOpenChange: (o: boolean) => !o && setAct(null) };
-    const desc = <span>{r.receipt_number} · {r.job_number} · {r.product_name} · at <b>{r.location_code}</b>: {qty(r.quantity)} {stockStatusMeta[r.stock_status].label.toLowerCase()}</span>;
+    const desc = <span>{r.receipt_number} · {r.job_number} · {r.product_name} · at <b>{r.location_name ?? r.location_code}</b>: {qty(r.quantity)} {stockStatusMeta[r.stock_status].label.toLowerCase()}</span>;
     const qtyField: FormField = { name: "qty", label: "Quantity", type: "number", required: true, min: 0.001, max: Number(r.quantity), defaultValue: String(r.quantity) };
     if (act.kind === "hold") return <FormDialog {...base} title="Put on quality hold" description={desc} confirmLabel="Hold" successMessage="Stock put on hold"
       fields={[qtyField, { name: "reason", label: "Reason", type: "textarea", required: true }]}
@@ -81,7 +81,7 @@ export function StockView({ lots, stock, locations, initial, perms }: {
           <SearchInput value={q} onChange={setQ} placeholder="Lot, job, order, product…" />
           <FilterSelect label="Customer" value={customer} onChange={setCustomer} options={opts((r) => r.customer_name)} />
           <FilterSelect label="Status" value={status} onChange={setStatus} options={Object.entries(stockStatusMeta).filter(([k]) => k !== "dispatched").map(([value, m]) => ({ value, label: m.label }))} />
-          <FilterSelect label="Location" value={location} onChange={setLocation} options={locations.map((l) => ({ value: l.location_code, label: l.location_code }))} />
+          <FilterSelect label="Location" value={location} onChange={setLocation} options={locations.map((l) => ({ value: l.location_code, label: l.location_name }))} />
           <div className="flex items-center gap-1"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" aria-label="Received from" /><span className="text-muted-foreground">–</span>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" aria-label="Received to" /></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /> Include fully dispatched lots</label>
@@ -118,7 +118,7 @@ export function StockView({ lots, stock, locations, initial, perms }: {
                     <TableCell>{isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</TableCell>
                     <TableCell><div className="font-mono text-xs font-medium">{l.receipt_number}</div><div className="text-[11px] text-muted-foreground">{fmtIst(l.received_at)}</div></TableCell>
                     <TableCell><div className="font-medium">{l.customer_name}</div><div className="font-mono text-xs text-muted-foreground">{l.order_number} · {l.job_number}</div></TableCell>
-                    <TableCell><div>{l.product_name}</div><div className="text-xs text-muted-foreground">{[l.product_code, l.ply ? `${l.ply} ply` : null, dims(l)].filter(Boolean).join(" · ")}</div></TableCell>
+                    <TableCell><div>{l.product_name}</div><div className="text-xs text-muted-foreground">{[l.ply ? `${l.ply} ply` : null, dims(l)].filter(Boolean).join(" · ")}</div></TableCell>
                     <TableCell className="text-right font-semibold tabular-nums text-running">{qty(l.available)}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.reserved)}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.loading)}</TableCell>
@@ -135,7 +135,7 @@ export function StockView({ lots, stock, locations, initial, perms }: {
                           {(byLot.get(l.fg_receipt_id) ?? []).map((r, i) => (
                             <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-xs">{r.location_code}</span>
+                                <span className="text-xs">{r.location_name ?? r.location_code}</span>
                                 <Badge variant={stockStatusMeta[r.stock_status].variant}>{stockStatusMeta[r.stock_status].label}</Badge>
                                 <b className="tabular-nums">{qty(r.quantity)}</b>
                                 {r.dispatch_number && <Link href={`/dispatch/orders/${r.dispatch_order_id}`} className="font-mono text-xs text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{r.dispatch_number}</Link>}

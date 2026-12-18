@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
+import { materialOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { savePurchaseOrder } from "@/app/(app)/purchase/actions";
 import { inr, todayIst } from "@/lib/purchase/meta";
@@ -79,8 +81,9 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><Label>Supplier</Label>
-          <NativeSelect aria-label="Supplier" value={h.supplier_id} onChange={(e) => { const s = suppliers.find((x) => x.value === e.target.value); setH({ ...h, supplier_id: e.target.value, payment_terms: h.payment_terms || s?.payment_terms || "" }); }}>
-            <option value="">Select…</option>{suppliers.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</NativeSelect>
+          <SearchSelect aria-label="Supplier" value={h.supplier_id} placeholder="Select supplier…" searchPlaceholder="Search supplier…"
+            onChange={(val) => { const s = suppliers.find((x) => x.value === val); setH({ ...h, supplier_id: val, payment_terms: h.payment_terms || s?.payment_terms || "" }); }}
+            options={suppliers.map((s) => ({ value: s.value, label: s.label, hint: [s.state, s.payment_terms].filter(Boolean).join(" · ") || undefined }))} />
           {sup && <p className="mt-1 text-xs text-muted-foreground">{sup.state ?? "State not set"} · {intra ? "CGST + SGST" : "IGST"}</p>}</div>
         <div><Label>PO date</Label><Input aria-label="PO date" type="date" value={h.po_date} onChange={(e) => setH({ ...h, po_date: e.target.value })} /></div>
         <div><Label>Expected delivery</Label><Input aria-label="Expected delivery" type="date" value={h.expected_delivery_date} min={h.po_date} onChange={(e) => setH({ ...h, expected_delivery_date: e.target.value })} /></div>
@@ -89,18 +92,18 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1250px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="w-8 px-2 py-2">#</th><th className="font-medium">Material</th><th className="w-20 font-medium">GSM</th><th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th>
-            <th className="w-28 font-medium">Quantity</th><th className="w-28 font-medium">Rate ₹</th><th className="w-20 font-medium">Disc %</th><th className="w-20 font-medium">GST %</th>
-            <th className="w-28 text-right font-medium">Taxable</th><th className="w-28 text-right font-medium">Total</th><th className="w-10" /></tr></thead>
+        <table className="data-table min-w-[1250px] text-sm">
+          <thead><tr>
+            <th className="w-8 px-2">#</th><th>Material</th><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-24">Width mm</th>
+            <th className="w-28">Quantity</th><th className="w-28">Rate ₹</th><th className="w-20">Disc %</th><th className="w-20">GST %</th>
+            <th className="w-28 text-right">Taxable</th><th className="w-28 text-right">Total</th><th className="w-10" /></tr></thead>
           <tbody>
             {lines.map((l, i) => { const c = calc(l); return (
               <tr key={i} className="border-b align-top last:border-0">
                 <td className="px-2 py-2 text-xs text-muted-foreground">{i + 1}</td>
                 <td className="py-1.5 pr-2">
-                  <NativeSelect value={l.material_id} onChange={(e) => set(i, "material_id", e.target.value)} disabled={!!l.received} aria-label="Material">
-                    <option value="">Select…</option>{materials.map((m) => <option key={m.id} value={m.id}>{m.code} — {m.name}</option>)}</NativeSelect>
+                  <SearchSelect value={l.material_id} onChange={(val) => set(i, "material_id", val)} disabled={!!l.received} aria-label="Material" placeholder="Select material…"
+                    searchPlaceholder="Search name, GSM, BF…" options={materials.map((m) => materialOption({ id: m.id, material_name: m.name, material_code: m.code, gsm: m.gsm, bf: m.bf }))} />
                   <div className="mt-0.5 text-xs text-muted-foreground">{l.indent_label ? `From ${l.indent_label}` : "Direct (no indent)"}{l.received ? ` · ${l.received} received` : ""}</div>
                 </td>
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} /></td>

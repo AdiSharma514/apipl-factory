@@ -51,14 +51,14 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
   if (reportTabs.find((t) => t.id === tab)?.group === "fg") return buildFgReport(supabase, tab, f);
   const period = `${f.from} to ${f.to}`;
   if (tab === "daily") {
-    const rows = groupSum(await loadEntries(supabase, f), (e) => `${e.entry_date}|${e.machine_code}`, (e) => ({ date: e.entry_date, machine: `${e.machine_code} — ${e.machine_name}` }))
+    const rows = groupSum(await loadEntries(supabase, f), (e) => `${e.entry_date}|${e.machine_code}`, (e) => ({ date: e.entry_date, machine: e.machine_name }))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.machine).localeCompare(String(b.machine)));
     return { tab, title: `Daily production report · ${period}`, rows, totals: qtyTotals(rows, { date: "Total" }),
       columns: [{ key: "date", label: "Date", type: "date" }, { key: "machine", label: "Machine", type: "text" }, ...qtyCols] };
   }
   if (tab === "shift") {
     const rows = groupSum(await loadEntries(supabase, f), (e) => `${e.entry_date}|${e.shift_code}|${e.machine_code}`,
-      (e) => ({ date: e.entry_date, shift: e.shift_code ? `${e.shift_code} — ${e.shift_name}` : "No shift", machine: e.machine_code }))
+      (e) => ({ date: e.entry_date, shift: e.shift_name ?? "No shift", machine: e.machine_name }))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.shift).localeCompare(String(b.shift)) || String(a.machine).localeCompare(String(b.machine)));
     return { tab, title: `Shift-wise production · ${period}`, rows, totals: qtyTotals(rows, { date: "Total" }),
       columns: [{ key: "date", label: "Shift date", type: "date" }, { key: "shift", label: "Shift", type: "text" }, { key: "machine", label: "Machine", type: "text" }, ...qtyCols],
@@ -70,7 +70,7 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
     });
     if (error) throw new Error(error.message);
     const rows = ((data ?? []) as UtilisationRow[]).filter((r) => !f.machine || r.machine_id === f.machine).map((r) => ({
-      machine: `${r.machine_code} — ${r.machine_name}`, department: r.department,
+      machine: r.machine_name, department: r.department,
       running_h: hours(r.running_minutes), idle_h: hours(n(r.idle_minutes) + n(r.planned_minutes)), changeover_h: hours(r.changeover_minutes),
       stopped_h: hours(r.stopped_minutes), breakdown_h: hours(r.breakdown_minutes), maintenance_h: hours(r.maintenance_minutes),
       utilisation_pct: n(r.utilisation_pct), breakdowns: n(r.breakdown_count),
@@ -116,7 +116,7 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
     const periodBy = new Map<string, number>();
     for (const e of entries) periodBy.set(e.production_job_id, (periodBy.get(e.production_job_id) ?? 0) + n(e.accepted_quantity));
     const rows = list.map((j) => ({
-      job: String(j.job_number), customer: String(j.customer_name ?? ""), product: `${j.product_code ?? ""} ${j.product_name ?? ""}`.trim(),
+      job: String(j.job_number), customer: String(j.customer_name ?? ""), product: String(j.product_name ?? j.product_code ?? "Custom sheet"),
       status: String(j.status).replace(/_/g, " "), planned: n(j.planned_quantity), final_accepted: n(j.accepted_quantity), pending: n(j.pending_quantity),
       completion_pct: pct(n(j.accepted_quantity), n(j.planned_quantity)), rejected_all_ops: opsBy.get(String(j.id))?.rej ?? 0,
       accepted_in_period: periodBy.get(String(j.id)) ?? 0, delivery: (j.delivery_date as string) ?? null,
@@ -134,10 +134,11 @@ export async function buildReport(supabase: SupabaseClient, tab: ReportTab, f: R
   // WIP & ageing (current position; the period does not apply)
   let wq = supabase.from("v_wip_balances").select("*").or("input_balance.gt.0,output_balance.gt.0").order("job_number").order("operation_sequence").limit(5000);
   if (f.customer) wq = wq.eq("customer_code", f.customer);
-  const { data } = await wq;
+  const [{ data }, mRes] = await Promise.all([wq, supabase.from("machines").select("machine_code, machine_name")]);
+  const mNames = new Map((mRes.data ?? []).map((m) => [m.machine_code as string, m.machine_name as string]));
   const rows = ((data ?? []) as WipRow[]).map((r) => ({
     job: r.job_number, customer: r.customer_name, product: r.product_name, process: `${r.operation_sequence}. ${r.process_name}`,
-    machine: r.machine_code, waiting: n(r.input_balance), ready_to_move: n(r.output_balance), total: n(r.total_wip),
+    machine: (r.machine_code && mNames.get(r.machine_code)) || r.machine_code, waiting: n(r.input_balance), ready_to_move: n(r.output_balance), total: n(r.total_wip),
     next: r.next_process_name ?? "last step", age_days: r.age_days === null ? null : n(r.age_days),
     age_bucket: r.age_days === null ? "" : n(r.age_days) < 1 ? "< 1 day" : n(r.age_days) < 3 ? "1–3 days" : n(r.age_days) < 7 ? "3–7 days" : "> 7 days",
   }));

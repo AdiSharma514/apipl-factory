@@ -95,7 +95,7 @@ export function DispatchOrderDetail({ order: o, items, check, docs, logs, plans,
             <TableBody>
               {items.map((i) => (
                 <TableRow key={i.id}>
-                  <TableCell><div className="font-medium">{i.line_no}. {i.product_name}</div><div className="text-xs text-muted-foreground">{[i.product_code, i.ply ? `${i.ply} ply` : null, dims(i)].filter(Boolean).join(" · ")}{i.reserved_locations ? ` · at ${i.reserved_locations}` : ""}</div>
+                  <TableCell><div className="font-medium">{i.line_no}. {i.product_name}</div><div className="text-xs text-muted-foreground">{[i.ply ? `${i.ply} ply` : null, dims(i)].filter(Boolean).join(" · ")}{i.reserved_locations ? ` · at ${i.reserved_locations}` : ""}</div>
                     {i.excess_approved && <Badge variant="pending" title={i.excess_reason ?? ""}>Excess approved</Badge>}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(i.ordered_quantity)}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(i.previously_dispatched)}</TableCell>

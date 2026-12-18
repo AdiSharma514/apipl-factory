@@ -28,7 +28,6 @@ export function SetupView({ tab, canManage, heads, rates, formulas, processes, m
   if (dlg?.kind === "head") {
     const r = dlg.row;
     fields = [
-      ...(r ? [] : [{ name: "code", label: "Code", type: "text" as const, required: true, help: "Capitals, digits, underscore (e.g. CARTAGE)" }]),
       { name: "name", label: "Name", type: "text", required: true, defaultValue: String(r?.name ?? "") },
       { name: "cost_group", label: "Group", type: "select", required: true, options: Object.entries(costGroupLabels).map(([value, label]) => ({ value, label })), defaultValue: String(r?.cost_group ?? "") },
       { name: "method", label: "Calculation method", type: "select", required: true, options: Object.entries(costMethodLabels).map(([value, label]) => ({ value, label })), defaultValue: String(r?.method ?? "") },
@@ -108,7 +107,7 @@ export function SetupView({ tab, canManage, heads, rates, formulas, processes, m
               <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Head</th><th className="font-medium">Group</th><th className="font-medium">Method</th><th className="font-medium">Applies to</th><th className="font-medium">Required</th><th /></tr></thead>
               <tbody>{heads.map((h) => (
                 <tr key={h.id} className="border-b align-top last:border-0">
-                  <td className="px-3 py-2"><div className="font-medium">{String(h.name)} {!h.is_active && <Badge variant="outline">inactive</Badge>}</div><div className="text-xs text-muted-foreground">{String(h.code)}{h.description ? ` · ${h.description}` : ""}</div></td>
+                  <td className="px-3 py-2"><div className="font-medium">{String(h.name)} {!h.is_active && <Badge variant="outline">inactive</Badge>}</div><div className="text-xs text-muted-foreground">{String(h.description ?? "")}</div></td>
                   <td>{costGroupLabels[String(h.cost_group)]}</td><td className="text-xs">{costMethodLabels[String(h.method)]}</td>
                   <td className="text-xs">{procName(h.process_id) ?? "All jobs"}{Array.isArray(h.material_categories) && h.material_categories.length ? ` · ${(h.material_categories as string[]).map((c) => materialCategoryLabels[c]).join(", ")}` : ""}</td>
                   <td>{h.is_required ? "Yes" : "Optional"}</td>

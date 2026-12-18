@@ -56,42 +56,37 @@ export function SuppliersView({ rows, canManage }: { rows: R[]; canManage: boole
         <KpiCard label="Outstanding" value={inr(total("outstanding_amount"), 0)} tone={total("outstanding_amount") > 0 ? "warn" : "good"} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={q} onChange={setQ} />
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, contact, mobile, GSTIN…" />
         <NativeSelect value={cat} onChange={(e) => setCat(e.target.value)} className="w-48"><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</NativeSelect>
         <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)} className="w-36"><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option></NativeSelect>
         <div className="flex-1" />
         {canManage && <Button onClick={() => setEdit({})}><Plus /> New supplier</Button>}
       </div>
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1050px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="px-3 py-2 font-medium">Code</th><th className="font-medium">Supplier</th><th className="font-medium">Contact</th><th className="font-medium">GSTIN</th>
-            <th className="font-medium">Category</th><th className="text-right font-medium">Open POs</th><th className="text-right font-medium">Purchases</th>
-            <th className="text-right font-medium">Outstanding</th><th className="font-medium">Last purchase</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
+        <table className="data-table text-sm">
+          <thead><tr>
+            <th className="px-3">Supplier</th><th className="hidden md:table-cell">Contact person</th>
+            <th className="hidden md:table-cell">Payment terms</th><th className="text-right">Outstanding</th><th>Status</th><th className="px-3" /></tr></thead>
           <tbody>
             {list.map((r) => (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="px-3 py-2 font-medium"><Link href={`/purchase/suppliers/${r.id}`} className="text-primary hover:underline">{String(r.supplier_code)}</Link></td>
-                <td>{String(r.supplier_name)}<div className="text-xs text-muted-foreground">{[r.city, r.state].filter(Boolean).join(", ")}</div></td>
-                <td className="text-xs">{String(r.contact_person ?? "")}<div className="text-muted-foreground">{String(r.mobile ?? "")}</div></td>
-                <td className="font-mono text-xs">{String(r.gstin ?? "—")}</td>
-                <td className="text-xs">{String(r.supplier_category ?? "")}</td>
-                <td className="text-right tabular-nums">{inr(r.open_po_value, 0)}</td>
-                <td className="text-right tabular-nums">{inr(r.purchase_value, 0)}</td>
-                <td className="text-right font-medium tabular-nums">{inr(r.outstanding_amount, 0)}</td>
-                <td className="text-xs">{r.last_purchase_date ? istDate(r.last_purchase_date) : "—"}</td>
+              <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
+                <td className="px-3 py-2.5"><Link href={`/purchase/suppliers/${r.id}`} className="font-medium text-navy-900 hover:text-primary hover:underline">{String(r.supplier_name)}</Link>
+                  <div className="text-xs text-muted-foreground">{[r.supplier_category, r.city].filter(Boolean).join(" · ")}</div></td>
+                <td className="hidden md:table-cell">{String(r.contact_person ?? "")}<div className="text-xs text-muted-foreground">{String(r.mobile ?? "")}</div></td>
+                <td className="hidden text-sm md:table-cell">{String(r.payment_terms ?? "—")}</td>
+                <td className={`text-right font-medium tabular-nums ${Number(r.outstanding_amount) > 0 ? "text-navy-900" : "text-muted-foreground"}`}>{inr(r.outstanding_amount, 0)}</td>
                 <td><ActiveBadge active={!!r.is_active} /></td>
                 <td className="px-3 text-right">{canManage && <div className="flex justify-end gap-1">
                   <Button size="sm" variant="ghost" onClick={() => { setReq(uid()); setPay(r); }}>Payment</Button>
                   <Button size="sm" variant="ghost" onClick={() => setEdit({ row: r })}>Edit</Button></div>}</td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={11} className="py-10 text-center text-muted-foreground">{rows.length ? "No supplier matches the filters." : "No suppliers yet. Add your paper mills and consumable suppliers."}</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">{rows.length ? "No supplier matches the filters." : "No suppliers yet. Add your paper mills and consumable suppliers."}</td></tr>}
           </tbody>
         </table>
       </div>
 
-      <FormDialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.row ? `Edit ${edit.row.supplier_code}` : "New supplier"}
+      <FormDialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.row ? `Edit ${String(edit.row.supplier_name)}` : "New supplier"}
         fields={supplierFields(edit?.row)} successMessage="Supplier saved"
         onSubmit={(v) => saveSupplier(edit?.row?.id ?? null, { ...v, ...(v.is_active ? { is_active: v.is_active === "true" } : {}) })} />
       <FormDialog open={!!pay} onOpenChange={(o) => !o && setPay(null)} title={`Payment to ${String(pay?.supplier_name ?? "")}`}

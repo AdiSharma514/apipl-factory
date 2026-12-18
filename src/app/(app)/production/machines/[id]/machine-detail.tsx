@@ -53,7 +53,7 @@ export function MachineDetail({
           {e.entry_status !== "posted" && <Badge variant={entryStatusMeta[e.entry_status].variant}>{entryStatusMeta[e.entry_status].label}</Badge>}
         </div>
         <div className="text-sm"><span className="font-mono">{e.job_number}</span> · {e.process_name}: gross <b>{qty(e.gross_quantity)}</b>, rejected <b className="text-breakdown">{qty(e.rejected_quantity)}</b>, accepted <b className="text-running">{qty(e.accepted_quantity)}</b></div>
-        <div className="text-xs text-muted-foreground">{e.created_by_name}{e.shift_code ? ` · Shift ${e.shift_code}` : ""}{e.operator_name ? ` · ${e.operator_name}` : ""}</div>
+        <div className="text-xs text-muted-foreground">{e.created_by_name}{e.shift_name ?? e.shift_code ? ` · ${e.shift_name ?? e.shift_code}` : ""}{e.operator_name ? ` · ${e.operator_name}` : ""}</div>
       </>,
     });
     for (const d of downtime) ev.push({
@@ -82,7 +82,7 @@ export function MachineDetail({
         <div>
           <Link href="/production" className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3" /> Live monitoring</Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold text-navy-900 sm:text-2xl"><span className="font-mono">{m.machine_code}</span> · {m.machine_name}</h1>
+            <h1 className="text-xl font-semibold text-navy-900 sm:text-2xl">{m.machine_name}</h1>
             <MachineStatusBadge status={m.display_status} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{[m.department, m.machine_type, m.machine_process_name].filter(Boolean).join(" · ")}{m.capacity ? ` · capacity ${qty(m.capacity)} ${m.capacity_basis?.replace("_", " ")}` : ""}</p>
@@ -158,7 +158,7 @@ export function MachineDetail({
         <DataTable rows={entries} rowKey={(r) => r.id} emptyTitle="No production recorded on this machine"
           columns={[
             { id: "no", header: "Entry", cell: (r) => <span className="font-mono text-xs">{r.entry_number}</span>, sortValue: (r) => r.entry_number },
-            { id: "date", header: "Date / shift", cell: (r) => <>{r.entry_date}{r.shift_code ? ` · ${r.shift_code}` : ""}</>, sortValue: (r) => r.entry_date },
+            { id: "date", header: "Date / shift", cell: (r) => <>{r.entry_date}{r.shift_name ?? r.shift_code ? ` · ${r.shift_name ?? r.shift_code}` : ""}</>, sortValue: (r) => r.entry_date },
             { id: "job", header: "Job", cell: (r) => <Link className="font-mono hover:underline" href={`/production/operations/${r.job_operation_id}`}>{r.job_number}</Link> },
             { id: "proc", header: "Process", cell: (r) => r.process_name, hideOnMobile: true },
             { id: "gross", header: "Gross", align: "right", cell: (r) => qty(r.gross_quantity) },

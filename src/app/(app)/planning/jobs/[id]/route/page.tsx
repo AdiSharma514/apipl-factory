@@ -30,7 +30,7 @@ export default async function RouteBuilderPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow={`${j.job_number} · ${j.customer_name}`}
         title="Production route builder"
-        description={`${j.product_code} · ${formatNumber(j.planned_quantity, 0)} ${j.unit_code ?? ""}. Add processes from the Process Master, drag to reorder, then assign machines.`}
+        description={`${j.product_name} · ${formatNumber(j.planned_quantity, 0)} ${j.unit_code ?? ""}. Add processes from the Process Master, drag to reorder, then assign machines.`}
       />
       <RouteBuilder
         job={{ id: j.id, job_number: j.job_number, status: j.status, planned_quantity: Number(j.planned_quantity) }}

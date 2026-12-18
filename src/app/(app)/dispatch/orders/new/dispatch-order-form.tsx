@@ -76,7 +76,7 @@ export function DispatchOrderForm({ items, transporters, customers, initialOrder
                   <div key={l.order_item_id} className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_auto] sm:items-center">
                     <div className="text-sm">
                       <div className="font-medium">Line {l.line_no} · {l.product_name}</div>
-                      <div className="text-xs text-muted-foreground">{[l.product_code, l.ply ? `${l.ply} ply` : null, dims(l), l.board_spec].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-muted-foreground">{[l.ply ? `${l.ply} ply` : null, dims(l), l.board_spec].filter(Boolean).join(" · ")}</div>
                       <div className="mt-1 flex flex-wrap gap-x-4 text-xs">
                         <span>Ordered <b>{qty(l.ordered_quantity)}</b></span><span>Dispatched <b>{qty(l.dispatched)}</b></span>
                         <span>Pending <b>{qty(l.pending_dispatch)}</b></span><span>FG available <b className="text-running">{qty(l.fg_available)}</b></span>

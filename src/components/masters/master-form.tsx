@@ -7,13 +7,14 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { FieldDef, MasterConfig } from "@/lib/masters/types";
 import { masterConfigs, type MasterKey } from "@/lib/masters/configs";
 import { saveMasterRecord } from "@/app/(app)/masters/actions";
 import { cn } from "@/lib/utils";
 
-export type LookupOptions = Partial<Record<string, { value: string; label: string; inactive?: boolean }[]>>;
+export type LookupOptions = Partial<Record<string, { value: string; label: string; hint?: string; keywords?: string; inactive?: boolean }[]>>;
 
 function toFormValue(field: FieldDef, v: unknown): string {
   if (v === null || v === undefined) return "";
@@ -76,7 +77,7 @@ export function MasterForm({
         return;
       }
       toast.success(`${config.singular} ${editing ? "updated" : "created"}`, {
-        description: `${values[config.codeField]?.toUpperCase?.() ?? ""} ${values[config.nameField] ?? ""}`.trim(),
+        description: String(values[config.nameField] ?? "").trim(),
       });
       onOpenChange(false);
     });
@@ -89,12 +90,12 @@ export function MasterForm({
           <DialogHeader>
             <DialogTitle>{editing ? `Edit ${config.singular.toLowerCase()}` : `New ${config.singular.toLowerCase()}`}</DialogTitle>
             <DialogDescription>
-              {editing ? `${String(record?.[config.codeField] ?? "")} · changes are recorded in the audit log` : "Fields marked * are required."}
+              {editing ? `${String(record?.[config.nameField] ?? "")} · changes are recorded in the audit log` : "Fields marked * are required."}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
             <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-3">
-              {config.fields.map((f) => (
+              {config.fields.filter((f) => !(editing && f.createOnly)).map((f) => (
                 <FieldRow key={f.name} field={f} value={values[f.name] ?? ""} error={errors[f.name]} onChange={(v) => set(f.name, v)} lookups={lookups} />
               ))}
             </div>
@@ -148,7 +149,10 @@ function FieldRow({
     const opts = f.lookup
       ? (lookups[f.lookup] ?? []).filter((o) => !o.inactive || o.value === value)
       : (f.options ?? []);
-    control = (
+    control = f.lookup ? (
+      <SearchSelect id={id} name={f.name} aria-invalid={!!error || undefined} aria-label={f.label} value={value} onChange={onChange} allowClear={!f.required}
+        placeholder={f.required ? "Select…" : "— None —"} options={opts.map((o) => ({ value: o.value, label: `${o.label}${"inactive" in o && o.inactive ? " (inactive)" : ""}`, hint: o.hint, keywords: o.keywords }))} />
+    ) : (
       <NativeSelect {...common} value={value} onChange={(e) => onChange(e.target.value)}>
         {!f.required && <option value="">— None —</option>}
         {f.required && f.lookup && <option value="">Select…</option>}

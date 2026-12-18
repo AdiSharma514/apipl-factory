@@ -32,23 +32,23 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
         actions={ctx.can("materials.issue") && <Button asChild><Link href="/materials/issues/new">New issue</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/materials/issues?tab=${id}`} />
       {tab !== "returns" ? (
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1100px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Issue</th><th className="font-medium">Date / time</th><th className="font-medium">Job</th><th className="font-medium">Operation</th>
-            <th className="font-medium">Reels / lots</th><th className="text-right font-medium">Issued</th><th className="text-right font-medium">Open on floor</th><th className="font-medium">Issued by</th><th className="font-medium">Received by</th></tr></thead>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[1100px] text-sm">
+          <thead><tr><th className="px-3">Issue</th><th>Date / time</th><th>Job</th><th>Operation</th>
+            <th>Reels / lots</th><th className="text-right">Issued</th><th className="text-right">Open on floor</th><th>Issued by</th><th>Received by</th></tr></thead>
           <tbody>{(issues.data ?? []).map((i: Record<string, unknown>) => (
             <tr key={String(i.id)} className="border-b last:border-0">
               <td className="px-3 py-2 font-medium"><Link className="text-primary hover:underline" href={`/materials/issues/${i.id}`}>{String(i.issue_number)}</Link></td>
               <td className="text-xs">{istDateTime(i.issue_date)}</td><td>{String(i.job_number ?? "—")}<div className="text-xs text-muted-foreground">{String(i.customer_name ?? "")}</div></td>
-              <td className="text-xs">{i.process_name ? `${i.operation_sequence}. ${i.process_name}` : ""}{i.machine_code ? ` · ${i.machine_code}` : ""}</td>
+              <td className="text-xs">{i.process_name ? `${i.operation_sequence}. ${i.process_name}` : ""}{i.machine_name ? ` · ${i.machine_name}` : ""}</td>
               <td className="max-w-[260px] truncate text-xs" title={String(i.reels ?? "")}>{String(i.reels ?? "")}</td>
               <td className="text-right tabular-nums">{qty(i.issued_qty)}</td><td className="text-right font-medium tabular-nums">{Number(i.open_qty) ? qty(i.open_qty) : "—"}</td>
               <td className="text-xs">{String(i.issued_by_name ?? "")}</td>
               <td className="text-xs">{String(i.received_by_name ?? "")}{i.received_confirmed_at ? <Badge variant="running" className="ml-1">confirmed</Badge> : <Badge variant="pending" className="ml-1">not confirmed</Badge>}</td></tr>))}
             {!issues.data?.length && <tr><td colSpan={9} className="py-10 text-center text-muted-foreground">Nothing here.</td></tr>}</tbody></table></div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Number</th><th className="font-medium">Date / time</th><th className="font-medium">Original issue</th><th className="font-medium">Job</th>
-            <th className="font-medium">Reels</th><th className="text-right font-medium">Consumed</th><th className="text-right font-medium">Wastage</th><th className="text-right font-medium">Damaged</th><th className="text-right font-medium">Returned</th><th className="font-medium">By</th></tr></thead>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[1000px] text-sm">
+          <thead><tr><th className="px-3">Number</th><th>Date / time</th><th>Original issue</th><th>Job</th>
+            <th>Reels</th><th className="text-right">Consumed</th><th className="text-right">Wastage</th><th className="text-right">Damaged</th><th className="text-right">Returned</th><th>By</th></tr></thead>
           <tbody>{(returns.data ?? []).map((r: Record<string, unknown>) => (
             <tr key={String(r.id)} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(r.return_number)}</td><td className="text-xs">{istDateTime(r.return_date)}</td>
               <td><Link className="text-primary hover:underline" href={`/materials/issues/${r.issue_id}`}>{String(r.issue_number)}</Link></td><td>{String(r.job_number ?? "")}</td><td className="text-xs">{String(r.reels ?? "")}</td>

@@ -91,7 +91,7 @@ export default async function ProductionAnalyticsPage({ searchParams }: { search
               { key: "gross", label: "Gross", type: "number" }, { key: "accepted", label: "Accepted", type: "number" }, { key: "rejected", label: "Rejected", type: "number" },
               { key: "rej", label: "Rejection %", type: "percent", decimals: 2 }, { key: "jobs", label: "Active jobs", type: "number" },
               { key: "rate", label: "Avg / running hour", type: "number", decimals: 0 }, { key: "hours", label: "Running hours", type: "hours" }]}
-            rows={machines.map((m) => ({ machine: `${m.machine_code} — ${m.machine_name}`, href: `/analytics/machines?${qs({ machine: m.machine_id, tab: null })}`,
+            rows={machines.map((m) => ({ machine: m.machine_name, href: `/analytics/machines?${qs({ machine: m.machine_id, tab: null })}`,
               process: m.process_name, planned: m.planned_quantity, gross: m.gross, accepted: m.accepted, rejected: m.rejected, rej: pct(Number(m.rejected), Number(m.gross), 2),
               jobs: m.active_jobs, rate: m.rate_per_hour, hours: Number(m.operating_minutes) / 60 }))}
             totals={{ machine: "Total", planned: sum(machines, (m) => m.planned_quantity), gross: sum(machines, (m) => m.gross), accepted: sum(machines, (m) => m.accepted),
@@ -131,7 +131,7 @@ export default async function ProductionAnalyticsPage({ searchParams }: { search
               { key: "planned", label: "Planned", type: "number" }, { key: "accepted", label: "Accepted (last op)", type: "number" }, { key: "rejected", label: "Rejected (all ops)", type: "number" },
               { key: "current", label: "Current operation" }, { key: "status", label: "Status" }, { key: "done", label: "Completion %", type: "percent" },
               { key: "expected", label: "Expected completion", type: "datetime" }, { key: "delivery", label: "Delivery", type: "date" }, { key: "delay", label: "Delay (days)", type: "number" }]}
-            rows={jobs.map((j) => ({ job: j.job_number, href: `/planning/jobs/${j.production_job_id}`, customer: j.customer_name, product: `${j.product_code} ${j.product_name ?? ""}`.trim(),
+            rows={jobs.map((j) => ({ job: j.job_number, href: `/planning/jobs/${j.production_job_id}`, customer: j.customer_name, product: j.product_name ?? j.product_code ?? "Custom sheet",
               planned: j.planned_quantity, accepted: j.accepted_quantity, rejected: j.rejected_quantity, current: j.current_operation, status: j.status.replace(/_/g, " "),
               done: j.completion_pct, expected: j.expected_completion_at, delivery: j.delivery_date, delay: j.delay_days, late: j.is_delayed && j.status !== "completed" }))} />
           <Note>Delay = days past the expected completion (or delivery) date; for completed jobs, days completed late. Rows in red are delayed now.</Note>

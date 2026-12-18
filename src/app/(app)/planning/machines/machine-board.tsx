@@ -99,7 +99,7 @@ export function MachineBoard({
             <Card key={m.id} className="flex flex-col overflow-hidden">
               <div className="flex items-start justify-between gap-2 border-b bg-muted/40 px-4 py-3">
                 <div className="min-w-0">
-                  <div className="font-mono text-xs font-medium text-muted-foreground">{m.machine_code}</div>
+                  <div className="text-xs font-medium text-muted-foreground">{m.department ?? ""}</div>
                   <div className="truncate font-semibold text-navy-900">{m.machine_name}</div>
                   <div className="text-xs text-muted-foreground">{m.department ?? "—"}{m.capacity ? ` · ${formatNumber(m.capacity, 0)} ${m.capacity_basis?.replace("_", " ")}` : ""}</div>
                 </div>
@@ -118,7 +118,7 @@ export function MachineBoard({
                     </div>
                     <div className="font-mono text-sm font-semibold text-navy-900">{focus.job_number} · {focus.process_name}</div>
                     <div className="truncate text-sm">{focus.customer_name}</div>
-                    <div className="truncate text-xs text-muted-foreground">{focus.product_code} — {focus.product_name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{focus.product_name}</div>
                     <div className="mt-2 grid grid-cols-2 gap-1 text-xs">
                       <span>Qty <b className="tabular-nums">{formatNumber(focus.operation_quantity ?? focus.planned_quantity, 0)}</b></span>
                       <span className="flex items-center gap-1"><User className="size-3" />{focus.operator_name ?? "—"}</span>
@@ -144,7 +144,7 @@ export function MachineBoard({
                 )}
                 {perms.canAllocate && (
                   <Button variant="outline" size="sm" className="mt-auto" onClick={() => dialogs.newAssignment({ machineId: m.id })}>
-                    <CalendarPlus /> Assign to {m.machine_code}
+                    <CalendarPlus /> Assign to this machine
                   </Button>
                 )}
               </CardContent>

@@ -90,7 +90,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   head();
   (items ?? []).forEach((it, n) => {
     const spec = [it.gsm && `${Number(it.gsm)} GSM`, it.bf && `${Number(it.bf)} BF`, it.reel_width_mm && `${Number(it.reel_width_mm)} mm`].filter(Boolean).join(" · ");
-    const desc = wrap(`${it.material_code} - ${it.description ?? it.material_name}${spec ? `\n${spec}` : ""}`, font, 8, cols[1].w - 6);
+    const desc = wrap(`${it.description ?? it.material_name}${spec ? `\n${spec}` : ""}`, font, 8, cols[1].w - 6);
     const h = Math.max(1, desc.length) * 10 + 6;
     if (y - h < M + 150) { page = pdf.addPage([W, H]); y = H - M; head(); }
     if (n % 2) page.drawRectangle({ x: M, y: y - h, width: W - 2 * M, height: h, color: band });

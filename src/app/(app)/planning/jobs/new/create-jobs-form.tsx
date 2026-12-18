@@ -87,7 +87,7 @@ export function CreateJobsForm({
             <div className="text-xs text-muted-foreground">Product</div>
             <div className="font-medium">{item.description ?? item.product_name}</div>
             <div className="text-xs text-muted-foreground">
-              {item.product_code} · {[item.length, item.width, item.height].filter((x) => x != null).map((x) => formatNumber(x)).join(" × ")} {item.dimension_unit} · {item.ply} ply
+              {[item.length, item.width, item.height].filter((x) => x != null).map((x) => formatNumber(x)).join(" × ")} {item.dimension_unit} · {item.ply} ply
               {item.gsm_config && ` · GSM ${item.gsm_config}`}{item.bf_config && ` · BF ${item.bf_config}`}
             </div>
           </div>

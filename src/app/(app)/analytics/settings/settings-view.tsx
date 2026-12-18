@@ -18,7 +18,7 @@ export function SettingsView({ canEdit, machines, targets, ideals, breaks, shift
   const [dlg, setDlg] = useState<null | { kind: "target" | "ideal" | "break"; machine?: M; brk?: Rec }>(null);
   const cur = (list: Rec[], id: string) => list.filter((r) => r.machine_id === id && String(r.effective_from) <= today())[0];
   const hist = (list: Rec[], id: string) => list.filter((r) => r.machine_id === id);
-  const shiftName = (id: unknown) => shifts.find((s) => s.id === id)?.shift_code ?? "All shifts";
+  const shiftName = (id: unknown) => shifts.find((s) => s.id === id)?.shift_name ?? "All shifts";
 
   const fields: FormField[] = dlg?.kind === "target" ? [
     { name: "effective_from", label: "Effective from", type: "date", required: true, defaultValue: today() },
@@ -34,7 +34,7 @@ export function SettingsView({ canEdit, machines, targets, ideals, breaks, shift
     { name: "effective_from", label: "Effective from", type: "date", required: true, defaultValue: today() },
   ] : dlg?.kind === "break" ? [
     { name: "break_name", label: "Name", type: "text", required: true, defaultValue: String(dlg.brk?.break_name ?? "") },
-    { name: "shift_id", label: "Shift (blank = every shift)", type: "select", options: shifts.map((s) => ({ value: s.id, label: `${s.shift_code} — ${s.shift_name} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})` })), defaultValue: String(dlg.brk?.shift_id ?? "") },
+    { name: "shift_id", label: "Shift (blank = every shift)", type: "select", options: shifts.map((s) => ({ value: s.id, label: `${s.shift_name} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})` })), defaultValue: String(dlg.brk?.shift_id ?? "") },
     { name: "start_time", label: "Start (HH:MM)", type: "text", required: true, defaultValue: String(dlg.brk?.start_time ?? "").slice(0, 5) },
     { name: "end_time", label: "End (HH:MM)", type: "text", required: true, defaultValue: String(dlg.brk?.end_time ?? "").slice(0, 5) },
     { name: "is_active", label: "Active", type: "select", options: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }], defaultValue: dlg.brk ? String(dlg.brk.is_active) : "true" },

@@ -29,13 +29,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const [report, opts, mats, sups] = await Promise.all([
       buildMgmtReport(supabase, meta.id, f),
       loadFilterOptions(supabase, ["machines", "processes", "shifts", "customers", "products", "jobs", "vehicles", "transporters"]),
-      needs.has("material") ? supabase.from("materials").select("id, material_code, material_name").order("material_code") : Promise.resolve({ data: [] }),
+      needs.has("material") ? supabase.from("materials").select("id, material_code, material_name").order("material_name") : Promise.resolve({ data: [] }),
       needs.has("supplier") ? supabase.from("suppliers").select("id, supplier_name").order("supplier_name") : Promise.resolve({ data: [] }),
     ]);
     const optionsFor: Record<FilterKey, { value: string; label: string }[]> = {
       machine: opts.machines, process: opts.processes, shift: opts.shifts, customer: opts.customers, product: opts.products, job: opts.jobs,
       vehicle: opts.vehicles, transporter: opts.transporters, category: Object.entries(materialCategoryLabels).map(([value, label]) => ({ value, label })),
-      material: ((mats.data ?? []) as { id: string; material_code: string; material_name: string }[]).map((m) => ({ value: m.id, label: `${m.material_code} — ${m.material_name}` })),
+      material: ((mats.data ?? []) as { id: string; material_code: string; material_name: string }[]).map((m) => ({ value: m.id, label: m.material_name })),
       supplier: ((sups.data ?? []) as { id: string; supplier_name: string }[]).map((x) => ({ value: x.id, label: x.supplier_name })),
     };
     return (
@@ -52,7 +52,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const { tab, f } = parseFilters(sp);
   const [report, machinesRes, shifts, customersRes] = await Promise.all([
     buildReport(supabase, tab, f),
-    supabase.from("v_machine_live").select("id, machine_code, machine_name").order("machine_code"),
+    supabase.from("v_machine_live").select("id, machine_code, machine_name").order("machine_name"),
     loadShifts(supabase),
     supabase.from("v_production_jobs").select("customer_code, customer_name").limit(5000),
   ]);
@@ -62,8 +62,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <div className="mx-auto max-w-[1700px]">
       <PageHeader eyebrow="Reports & analytics" title="Production reports" description="Filter, review and export. Times and dates are IST." />
       <ReportsView report={report} tab={tab} filters={f} showManagement={allowed.length > 0}
-        machines={((machinesRes.data ?? []) as { id: string; machine_code: string }[]).map((m) => ({ value: m.id, label: m.machine_code }))}
-        shifts={shifts.map((s) => ({ value: s.id, label: `${s.shift_code} — ${s.shift_name}` }))} customers={customers} />
+        machines={((machinesRes.data ?? []) as { id: string; machine_name: string }[]).map((m) => ({ value: m.id, label: m.machine_name }))}
+        shifts={shifts.map((s) => ({ value: s.id, label: s.shift_name }))} customers={customers} />
     </div>
   );
 }

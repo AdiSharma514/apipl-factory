@@ -174,7 +174,7 @@ function AssignDialogInner({
                   <option value="">Select machine…</option>
                   {sortedMachines.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.machine_code} — {m.machine_name}
+                      {m.machine_name}
                       {op && m.process_id === op.process_id ? " ✓" : ""}
                     </option>
                   ))}
@@ -186,7 +186,7 @@ function AssignDialogInner({
                 <NativeSelect id="a-operator" value={operatorId ?? ""} onChange={(e) => setOperatorId(e.target.value)}>
                   <option value="">— Not assigned —</option>
                   {operators.map((o) => (
-                    <option key={o.id} value={o.id}>{o.employee_name} ({o.employee_id})</option>
+                    <option key={o.id} value={o.id}>{o.employee_name}</option>
                   ))}
                 </NativeSelect>
               </div>

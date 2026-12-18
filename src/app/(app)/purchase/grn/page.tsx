@@ -23,14 +23,14 @@ export default async function GrnListPage({ searchParams }: { searchParams: Prom
   const { data } = await q;
   return (
     <div className="mx-auto max-w-[1500px]">
-      <PageHeader eyebrow="Purchase" title="Goods receipts (GRN)" description="Draft → Received (Reel IDs given) → Quality inspection → Accepted / Partially accepted / Rejected → stock updated."
+      <PageHeader eyebrow="Purchase" title="Goods receipts (GRN)" description="Draft → Received (reel references given) → Quality inspection → Accepted / Partially accepted / Rejected → stock updated."
         actions={ctx.can("grn.manage") && <Button asChild><Link href="/purchase/grn/new"><Plus /> Receive goods</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/grn?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1050px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">GRN</th><th className="font-medium">Date</th><th className="font-medium">Supplier</th><th className="font-medium">PO</th>
-            <th className="font-medium">Invoice</th><th className="text-right font-medium">Reels</th><th className="text-right font-medium">Received</th><th className="text-right font-medium">Accepted</th>
-            <th className="text-right font-medium">Rejected</th><th className="text-right font-medium">Value</th><th className="font-medium">Status</th></tr></thead>
+        <table className="data-table min-w-[1050px] text-sm">
+          <thead><tr><th className="px-3">GRN</th><th>Date</th><th>Supplier</th><th>PO</th>
+            <th>Invoice</th><th className="text-right">Reels</th><th className="text-right">Received</th><th className="text-right">Accepted</th>
+            <th className="text-right">Rejected</th><th className="text-right">Value</th><th>Status</th></tr></thead>
           <tbody>{(data ?? []).map((g) => (
             <tr key={g.id} className="border-b last:border-0">
               <td className="px-3 py-2 font-medium"><Link className="text-primary hover:underline" href={`/purchase/grn/${g.id}`}>{g.grn_number}</Link></td>

@@ -4,7 +4,7 @@ import type { MachineAssignmentOption } from "@/components/production/status-dia
 import type { MachineLive, ProductionKpis, ShiftOption } from "./types";
 
 export async function loadMachineLive(supabase: SupabaseClient): Promise<MachineLive[]> {
-  const { data } = await supabase.from("v_machine_live").select("*").order("machine_code");
+  const { data } = await supabase.from("v_machine_live").select("*").order("machine_name");
   return (data ?? []) as MachineLive[];
 }
 

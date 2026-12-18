@@ -64,7 +64,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
       <Card>
         <CardContent className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <Field label="Status"><span className="flex flex-wrap gap-1"><OrderStatusBadge status={o.status} />{o.is_overdue && <Badge variant="breakdown">Overdue</Badge>}</span></Field>
-          <Field label="Customer">{o.customer_name} <span className="text-muted-foreground">({o.customer_code})</span></Field>
+          <Field label="Customer">{o.customer_name}</Field>
           <Field label="Customer PO">{o.customer_po_number}</Field>
           <Field label="PO Date">{formatDate(o.po_date)}</Field>
           <Field label="Order Received">{formatDate(o.order_date)}</Field>
@@ -113,7 +113,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                   <TableCell>{i.line_no}</TableCell>
                   <TableCell>
                     <div className="font-medium">{i.description ?? i.product_name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{i.product_id ? i.product_code : <Badge variant="maintenance">Custom sheet</Badge>}{i.item_type !== "sheet" && i.item_type !== "box" && <Badge variant="outline" className="ml-1 capitalize">{i.item_type}</Badge>}{i.status === "cancelled" && " · cancelled"}</div>
+                    <div className="text-xs text-muted-foreground">{i.product_id ? null : <Badge variant="maintenance">Custom sheet</Badge>}{i.item_type !== "sheet" && i.item_type !== "box" && <Badge variant="outline" className="ml-1 capitalize">{i.item_type}</Badge>}{i.status === "cancelled" && " · cancelled"}</div>
                   </TableCell>
                   <TableCell className="hidden whitespace-normal text-xs text-muted-foreground lg:table-cell">
                     {[i.length, i.width, i.height].filter((x) => x != null).map((x) => formatNumber(x)).join(" × ")} {i.dimension_unit} · {i.ply} ply
@@ -156,7 +156,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                 {jobRows.map((j) => (
                   <TableRow key={j.id}>
                     <TableCell><Link href={`/planning/jobs/${j.id}`} className="font-mono text-[13px] font-medium text-navy-900 hover:underline">{j.job_number}</Link></TableCell>
-                    <TableCell>{j.order_line_no}. {j.product_code}</TableCell>
+                    <TableCell>{j.order_line_no}. {j.product_name}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(j.planned_quantity, 0)}</TableCell>
                     <TableCell><PriorityBadge priority={j.priority} /></TableCell>
                     <TableCell className="hidden max-w-xs truncate text-xs md:table-cell">{j.route_summary ?? "—"}</TableCell>

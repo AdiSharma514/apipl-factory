@@ -6,18 +6,19 @@ import { AnalyticsTable } from "@/components/analytics/table";
 import { KpiCard, LinkTabs, Note, NotAvailable, Panel } from "@/components/analytics/ui";
 import { createClient } from "@/lib/supabase/server";
 import { analyticsQs, parseAnalytics, periodLabel } from "@/lib/analytics/filters";
-import { analytics, loadFilterOptions } from "@/lib/analytics/queries";
+import { analytics, loadFilterOptions, loadNameMaps } from "@/lib/analytics/queries";
 import { fmtQty, layerNames, materialCategoryLabels, type MaterialUsageRow, type PaperRow } from "@/lib/analytics/meta";
 import { groupBy, requireAny, sum } from "@/lib/analytics/page";
 
 export const metadata: Metadata = { title: "Raw material analytics" };
+type NameMaps = Awaited<ReturnType<typeof loadNameMaps>>;
 const views = [
-  { id: "material", label: "Material-wise", key: (r: MaterialUsageRow) => r.material_id, name: (r: MaterialUsageRow) => `${r.material_code} — ${r.material_name}` },
+  { id: "material", label: "Material-wise", key: (r: MaterialUsageRow) => r.material_id, name: (r: MaterialUsageRow) => r.material_name },
   { id: "customer", label: "Customer-wise", key: (r: MaterialUsageRow) => r.customer_id ?? "-", name: (r: MaterialUsageRow) => r.customer_name ?? "Not for a job" },
   { id: "job", label: "Job-wise", key: (r: MaterialUsageRow) => r.production_job_id ?? "-", name: (r: MaterialUsageRow) => r.job_number ? `${r.job_number} · ${r.customer_name}` : "Not for a job" },
-  { id: "product", label: "Product-wise", key: (r: MaterialUsageRow) => r.product_code ?? "-", name: (r: MaterialUsageRow) => r.product_code ?? "Not for a job" },
+  { id: "product", label: "Product-wise", key: (r: MaterialUsageRow) => r.product_code ?? "-", name: (r: MaterialUsageRow, n?: NameMaps) => (r.product_code && n?.product.get(r.product_code)) || r.product_code || "Not for a job" },
   { id: "gsm", label: "GSM-wise", key: (r: MaterialUsageRow) => (r.gsm === null ? "-" : `${r.gsm}`), name: (r: MaterialUsageRow) => (r.gsm === null ? "No GSM" : `${Number(r.gsm)} GSM`) },
-  { id: "machine", label: "Machine-wise", key: (r: MaterialUsageRow) => r.machine_id ?? "-", name: (r: MaterialUsageRow) => r.machine_code ?? "Machine not recorded" },
+  { id: "machine", label: "Machine-wise", key: (r: MaterialUsageRow) => r.machine_id ?? "-", name: (r: MaterialUsageRow, n?: NameMaps) => (r.machine_id && n?.machine.get(r.machine_id)) || r.machine_code || "Machine not recorded" },
 ] as const;
 
 export default async function MaterialAnalyticsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -28,17 +29,18 @@ export default async function MaterialAnalyticsPage({ searchParams }: { searchPa
   const view = views.find((v) => v.id === sp.view) ?? views[0];
   const supabase = await createClient();
   const canPaper = ["analytics.materials", "analytics.production", "analytics.control_tower", "costing.view"].some((p) => ctx.can(p));
-  const [usage, stock, paperRows, options] = await Promise.all([
+  const [usage, stock, paperRows, options, names] = await Promise.all([
     !paper ? analytics<MaterialUsageRow>(supabase, "analytics_material_usage", f, { only: ["category", "material", "customer", "product", "job", "machine"] }) : [],
     !paper ? supabase.from("v_materials").select("id, category, store_stock, floor_stock, total_stock, unit_code, below_reorder").then((r) => r.data ?? []) : [],
     paper && canPaper ? analytics<PaperRow>(supabase, "analytics_paper_consumption", f, { only: ["customer", "product", "job"] }) : [],
     loadFilterOptions(supabase, ["customers", "products", "jobs", "machines"]),
+    loadNameMaps(supabase),
   ]);
   const st = (stock as { category: string; store_stock: number; floor_stock: number; total_stock: number; unit_code: string; below_reorder: boolean }[])
     .filter((s) => !f.values.category || s.category === f.values.category);
   const showCost = usage.some((u) => u.cost !== null);
   const grouped = [...groupBy(usage, (r) => view.key(r)).values()].map((v) => ({
-    name: view.name(v[0]), unit: [...new Set(v.map((x) => x.unit_code))].join("/"), issued: sum(v, (x) => x.issued), returned: sum(v, (x) => x.returned),
+    name: view.name(v[0], names), unit: [...new Set(v.map((x) => x.unit_code))].join("/"), issued: sum(v, (x) => x.issued), returned: sum(v, (x) => x.returned),
     consumed: sum(v, (x) => x.consumed), wastage: sum(v, (x) => x.wastage), received: sum(v, (x) => x.received), cost: showCost ? sum(v, (x) => x.cost) : null,
   })).filter((g) => g.issued || g.consumed || g.wastage || g.returned || g.received);
   const qs = (patch: Record<string, string | null> = {}) => analyticsQs(f, patch);

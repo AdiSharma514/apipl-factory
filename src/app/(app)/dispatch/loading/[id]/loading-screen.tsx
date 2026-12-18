@@ -21,8 +21,8 @@ import { recordLoadedWeight } from "../../../analytics/actions";
 import { fmtIst } from "@/lib/planning/time";
 import { cn } from "@/lib/utils";
 
-export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupervisor, weight }: {
-  s: LoadingSessionRow; plans: PlanItemRow[]; batches: LoadingItemRow[]; docs: DispatchDocRow[]; required: DocType[];
+export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupervisor, weight, locNames = {} }: {
+  locNames?: Record<string, string>; s: LoadingSessionRow; plans: PlanItemRow[]; batches: LoadingItemRow[]; docs: DispatchDocRow[]; required: DocType[];
   perms: { entry: boolean; approve: boolean }; isSupervisor: boolean; weight?: { kg: number | null; ref: string | null };
 }) {
   const router = useRouter();
@@ -83,7 +83,7 @@ export function LoadingScreen({ s, plans, batches, docs, required, perms, isSupe
       {s.status === "pending" && <p className="rounded-md bg-muted px-4 py-3 text-sm">Press <b>Start loading</b> when the vehicle is at the dock. Quantities can be entered only while loading is in progress.</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {plans.map((p) => <PlanCard key={p.id} p={p} sessionId={s.id} canLoad={perms.entry && loading} batches={batches.filter((b) => b.plan_item_id === p.id)} />)}
+        {plans.map((p) => <PlanCard key={p.id} p={p} sessionId={s.id} canLoad={perms.entry && loading} batches={batches.filter((b) => b.plan_item_id === p.id)} locNames={locNames} />)}
       </div>
 
       {s.status === "completed" && (
@@ -134,7 +134,7 @@ function Check({ ok, children }: { ok?: boolean; children: React.ReactNode }) {
   return <div className={cn("flex items-start gap-2", ok ? "text-running" : "text-pending")}>{ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <XCircle className="mt-0.5 size-4 shrink-0" />}<span className="text-foreground">{children}</span></div>;
 }
 
-function PlanCard({ p, sessionId, canLoad, batches }: { p: PlanItemRow; sessionId: string; canLoad: boolean; batches: LoadingItemRow[] }) {
+function PlanCard({ p, sessionId, canLoad, batches, locNames = {} }: { p: PlanItemRow; sessionId: string; canLoad: boolean; batches: LoadingItemRow[]; locNames?: Record<string, string> }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [requestId, setRequestId] = useState(newRequestId);
@@ -160,7 +160,7 @@ function PlanCard({ p, sessionId, canLoad, batches }: { p: PlanItemRow; sessionI
           <div className="flex items-center justify-between gap-2"><Link href={`/dispatch/orders/${p.dispatch_order_id}`} className="font-mono text-sm font-semibold hover:underline">{p.dispatch_number} · line {p.line_no}</Link>
             <span className="text-xs text-muted-foreground">{p.order_number}</span></div>
           <div className="font-medium">{p.customer_name}</div>
-          <div className="text-sm">{p.product_name} <span className="text-xs text-muted-foreground">{[p.product_code, p.ply ? `${p.ply} ply` : null, dims(p)].filter(Boolean).join(" · ")}</span></div>
+          <div className="text-sm">{p.product_name} <span className="text-xs text-muted-foreground">{[p.ply ? `${p.ply} ply` : null, dims(p)].filter(Boolean).join(" · ")}</span></div>
           <div className="text-xs text-muted-foreground">Job {p.jobs ?? "—"}{p.reserved_locations ? ` · pick from ${p.reserved_locations}` : ""}</div>
         </div>
         <div className="grid grid-cols-4 gap-2 text-center">
@@ -186,7 +186,7 @@ function PlanCard({ p, sessionId, canLoad, batches }: { p: PlanItemRow; sessionI
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground">{batches.length} batch entr{batches.length === 1 ? "y" : "ies"}</summary>
             <ul className="mt-1 space-y-0.5">
-              {batches.map((b) => <li key={b.id} className="flex justify-between gap-2"><span>#{b.batch_no} · {fmtIst(b.created_at)} · {b.created_by_name} · {b.receipt_number} @ {b.location_code}{b.remarks ? ` · ${b.remarks}` : ""}</span>
+              {batches.map((b) => <li key={b.id} className="flex justify-between gap-2"><span>#{b.batch_no} · {fmtIst(b.created_at)} · {b.created_by_name} · {b.receipt_number} @ {locNames[b.location_code] ?? b.location_code}{b.remarks ? ` · ${b.remarks}` : ""}</span>
                 <b className={Number(b.quantity) < 0 ? "text-breakdown" : ""}>{Number(b.quantity) > 0 ? "+" : ""}{qty(b.quantity)}</b></li>)}
             </ul>
           </details>

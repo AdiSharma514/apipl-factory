@@ -28,9 +28,9 @@ export default async function IndentsPage({ searchParams }: { searchParams: Prom
         actions={ctx.can("indent.create") && <Button asChild><Link href="/purchase/indents/new"><Plus /> New indent</Link></Button>} />
       <LinkTabs tabs={tabs} active={tab} hrefFor={(id) => `/purchase/indents?tab=${id}`} />
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[900px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Indent</th><th className="font-medium">Date</th><th className="font-medium">Materials</th>
-            <th className="font-medium">Required by</th><th className="font-medium">Priority</th><th className="font-medium">Requested by</th><th className="font-medium">Status</th></tr></thead>
+        <table className="data-table min-w-[900px] text-sm">
+          <thead><tr><th className="px-3">Indent</th><th>Date</th><th>Materials</th>
+            <th>Required by</th><th>Priority</th><th>Requested by</th><th>Status</th></tr></thead>
           <tbody>{(data ?? []).map((r) => (
             <tr key={r.id} className="border-b last:border-0">
               <td className="px-3 py-2 font-medium"><Link className="text-primary hover:underline" href={`/purchase/indents/${r.id}`}>{r.indent_number}</Link>{r.job_number && <div className="text-xs text-muted-foreground">Job {r.job_number}</div>}</td>

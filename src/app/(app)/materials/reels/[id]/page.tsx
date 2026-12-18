@@ -31,11 +31,11 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
         actions={ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent
           description={`Stock now ${qty(r.stock_balance, r.unit_code)}. The adjustment is posted only after approval.`} success="Adjustment sent for approval"
           fields={[{ name: "quantity", label: "Adjustment (+ found / − short)", type: "number", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />} />
-      <Panel title={`${r.material_code} — ${r.material_name}`} actions={<StatusPill meta={reelStatus} status={r.status} />}>
+      <Panel title={r.material_name} actions={<StatusPill meta={reelStatus} status={r.status} />}>
         <Facts items={[["Mill reel no", r.supplier_reel_number], ["GSM", r.gsm ? Number(r.gsm) : null], ["BF", r.bf ? Number(r.bf) : null], ["Width", r.reel_size_mm ? `${Number(r.reel_size_mm)} mm` : null],
           ["Layer", r.paper_layer], ["Batch", r.batch_number], ...attrs.map(([k, v]) => [k.replace(/_/g, " "), String(v)] as [string, string]),
           ["Supplier", r.supplier_name], ["GRN", r.grn_id ? <Link key="g" className="text-primary hover:underline" href={`/purchase/grn/${r.grn_id}`}>{r.grn_number}</Link> : r.remarks],
-          ["Invoice", r.invoice_number], ["Received", istDate(r.received_date)], ["Age", `${r.age_days} days`], ["Location", r.location_code ? `${r.location_code} — ${r.location_name}` : null],
+          ["Invoice", r.invoice_number], ["Received", istDate(r.received_date)], ["Age", `${r.age_days} days`], ["Location", r.location_name],
           ["Gross / core", r.gross_weight ? `${qty(r.gross_weight)} / ${qty(r.core_weight)} kg` : null], ["Purchase rate", r.rate !== null ? inr(r.rate) : null], ["Hold / rejection", r.hold_reason]]} />
       </Panel>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
@@ -44,10 +44,10 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
         <KpiCard label="Consumed" value={qty(r.consumed)} /><KpiCard label="Wasted" value={qty(r.wastage)} tone={Number(r.wastage) > 0 ? "warn" : "neutral"} />
       </div>
       <Panel title="Movement history" description="Every change to this reel, in order. Balance = weight in the store (incl. reserved).">
-        <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Date</th><th className="font-medium">Type</th><th className="font-medium">Document</th><th className="font-medium">Job</th>
-            <th className="text-right font-medium">In</th><th className="text-right font-medium">Out</th><th className="text-right font-medium">Floor ±</th><th className="text-right font-medium">Balance</th>
-            <th className="font-medium">User</th><th className="font-medium">Remarks</th></tr></thead>
+        <div className="overflow-x-auto"><table className="data-table min-w-[1000px] text-sm">
+          <thead><tr><th>Date</th><th>Type</th><th>Document</th><th>Job</th>
+            <th className="text-right">In</th><th className="text-right">Out</th><th className="text-right">Floor ±</th><th className="text-right">Balance</th>
+            <th>User</th><th>Remarks</th></tr></thead>
           <tbody>{(ledger ?? []).map((t) => (
             <tr key={`${t.transaction_id}`} className="border-b last:border-0"><td className="py-1.5 text-xs">{istDateTime(t.txn_date)}</td><td>{t.transaction_type}</td>
               <td className="text-xs">{t.reference_document}</td><td className="text-xs">{t.job_number ?? ""}</td>
@@ -57,7 +57,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Issues & consumption">
-          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Issue</th><th className="font-medium">Layer</th><th className="text-right font-medium">Issued</th><th className="text-right font-medium">Used</th><th className="text-right font-medium">Wasted</th><th className="text-right font-medium">Returned</th><th className="text-right font-medium">Open</th></tr></thead>
+          <table className="data-table text-sm"><thead><tr><th>Issue</th><th>Layer</th><th className="text-right">Issued</th><th className="text-right">Used</th><th className="text-right">Wasted</th><th className="text-right">Returned</th><th className="text-right">Open</th></tr></thead>
             <tbody>{(issues ?? []).map((i) => (
               <tr key={i.id} className="border-b last:border-0"><td className="py-1.5"><Link className="text-primary hover:underline" href={`/materials/issues/${i.issue_id}`}>{i.issue_number}</Link><div className="text-xs text-muted-foreground">{istDate(i.issue_date)}</div></td>
                 <td className="text-xs">{i.layer_position ? layerNames[i.layer_position] : ""}</td><td className="text-right tabular-nums">{qty(i.quantity)}</td><td className="text-right tabular-nums">{qty(i.consumed_qty)}</td>
@@ -65,7 +65,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
               {!issues?.length && <tr><td colSpan={7} className="py-4 text-center text-xs text-muted-foreground">Not issued yet.</td></tr>}</tbody></table>
         </Panel>
         <Panel title="Reservations">
-          <table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Number</th><th className="font-medium">Job</th><th className="text-right font-medium">Quantity</th><th className="text-right font-medium">Open</th><th className="font-medium">Status</th></tr></thead>
+          <table className="data-table text-sm"><thead><tr><th>Number</th><th>Job</th><th className="text-right">Quantity</th><th className="text-right">Open</th><th>Status</th></tr></thead>
             <tbody>{(rsv ?? []).map((x) => (
               <tr key={x.id} className="border-b last:border-0"><td className="py-1.5">{x.reservation_number}<div className="text-xs text-muted-foreground">{istDateTime(x.created_at)} · {x.created_by_name}</div></td>
                 <td><Link className="text-primary hover:underline" href={`/materials/issues/new?job=${x.production_job_id}`}>{x.job_number}</Link></td><td className="text-right tabular-nums">{qty(x.quantity)}</td>

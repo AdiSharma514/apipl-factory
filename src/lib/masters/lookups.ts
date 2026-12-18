@@ -2,14 +2,18 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FieldOption, LookupKey, MasterConfig } from "./types";
 
-const lookupQueries: Record<LookupKey, { table: string; select: string; order: string; label: (r: Record<string, string>) => string }> = {
-  customers: { table: "customers", select: "id, customer_code, customer_name, is_active", order: "customer_name", label: (r) => `${r.customer_name} (${r.customer_code})` },
-  units: { table: "units", select: "id, code, name, is_active", order: "code", label: (r) => `${r.code} — ${r.name}` },
-  processes: { table: "processes", select: "id, process_code, process_name, is_active", order: "sequence_no", label: (r) => `${r.process_name} (${r.process_code})` },
-  operators: { table: "operators", select: "id, employee_id, employee_name, is_active", order: "employee_name", label: (r) => `${r.employee_name} (${r.employee_id})` },
-  machines: { table: "machines", select: "id, machine_code, machine_name, is_active", order: "machine_code", label: (r) => `${r.machine_code} — ${r.machine_name}` },
+type Lk = { table: string; select: string; order: string; label: (r: Record<string, string>) => string; hint?: (r: Record<string, string>) => string; keywords?: (r: Record<string, string>) => string };
+const lookupQueries: Record<LookupKey, Lk> = {
+  customers: { table: "customers", select: "id, customer_name, contact_person, mobile, gst_number, is_active", order: "customer_name", label: (r) => r.customer_name,
+    hint: (r) => [r.contact_person, r.mobile].filter(Boolean).join(" · "), keywords: (r) => [r.gst_number, r.mobile].filter(Boolean).join(" ") },
+  units: { table: "units", select: "id, code, name, is_active", order: "name", label: (r) => `${r.name} (${r.code})` },
+  processes: { table: "processes", select: "id, process_name, is_active", order: "sequence_no", label: (r) => r.process_name },
+  operators: { table: "operators", select: "id, employee_name, designation, department, is_active", order: "employee_name", label: (r) => r.employee_name,
+    hint: (r) => [r.designation, r.department].filter(Boolean).join(" · ") },
+  machines: { table: "machines", select: "id, machine_name, department, is_active", order: "machine_name", label: (r) => r.machine_name, hint: (r) => r.department ?? "" },
   transporters: { table: "transporters", select: "id, transporter_name, is_active", order: "transporter_name", label: (r) => r.transporter_name },
-  shifts: { table: "shifts", select: "id, shift_code, shift_name, is_active", order: "start_time", label: (r) => `${r.shift_name} (${r.shift_code})` },
+  shifts: { table: "shifts", select: "id, shift_name, start_time, end_time, is_active", order: "start_time", label: (r) => r.shift_name,
+    hint: (r) => `${String(r.start_time).slice(0, 5)}–${String(r.end_time).slice(0, 5)}` },
 };
 
 export type LookupOption = FieldOption & { inactive?: boolean };
@@ -25,7 +29,7 @@ export async function loadLookups(supabase: SupabaseClient, config: MasterConfig
       const rows = (data ?? []) as unknown as Record<string, string>[];
       return [
         key,
-        rows.map((r) => ({ value: r.id, label: q.label(r), inactive: !(r as unknown as { is_active: boolean }).is_active })),
+        rows.map((r) => ({ value: r.id, label: q.label(r), hint: q.hint?.(r) || undefined, keywords: q.keywords?.(r) || undefined, inactive: !(r as unknown as { is_active: boolean }).is_active })),
       ] as const;
     }),
   );

@@ -8,11 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
+import { customerOption, productOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { saveSalesOrder } from "../actions";
 import { cn, formatNumber } from "@/lib/utils";
 
-export interface CustomerOpt { id: string; customer_code: string; customer_name: string; payment_terms: string | null; is_active: boolean }
+export interface CustomerOpt { id: string; customer_code: string; customer_name: string; payment_terms: string | null; is_active: boolean; contact_person?: string | null; mobile?: string | null; gst_number?: string | null }
 export interface ProductOpt {
   id: string; product_code: string; product_name: string; customer_id: string | null; is_active: boolean;
   length: number | null; width: number | null; height: number | null; dimension_unit: string; ply: number;
@@ -80,7 +82,7 @@ export function OrderForm({
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
   const customerProducts = (cid: string) =>
-    products.filter((p) => p.is_active).sort((a, b) => Number(b.customer_id === cid) - Number(a.customer_id === cid) || a.product_code.localeCompare(b.product_code));
+    products.filter((p) => p.is_active).sort((a, b) => Number(b.customer_id === cid) - Number(a.customer_id === cid) || a.product_name.localeCompare(b.product_name));
 
   function setHeader<K extends keyof OrderFormValues>(k: K, val: OrderFormValues[K]) {
     setV((x) => ({ ...x, [k]: val }));
@@ -176,13 +178,9 @@ export function OrderForm({
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="customer">Customer<span className="text-primary">*</span></Label>
-            <NativeSelect id="customer" value={v.customer_id} onChange={(e) => onCustomer(e.target.value)} aria-invalid={!!errors.customer_id || undefined}
-              disabled={editing && initial.status !== "draft"}>
-              <option value="">Select customer…</option>
-              {customers.filter((c) => c.is_active || c.id === v.customer_id).map((c) => (
-                <option key={c.id} value={c.id}>{c.customer_name} ({c.customer_code})</option>
-              ))}
-            </NativeSelect>
+            <SearchSelect id="customer" aria-label="Customer" value={v.customer_id} onChange={onCustomer} aria-invalid={!!errors.customer_id || undefined}
+              disabled={editing && initial.status !== "draft"} placeholder="Select customer…" searchPlaceholder="Search name, mobile, GSTIN…"
+              options={customers.filter((c) => c.is_active || c.id === v.customer_id).map((c) => customerOption(c as unknown as Record<string, unknown>))} />
             {err("customer_id")}
           </div>
           <div className="space-y-1.5">
@@ -249,13 +247,10 @@ export function OrderForm({
                       <Input id={`${i.key}-product`} value={i.description} placeholder="e.g. 5-ply sheet for PO-428 (optional — size is used if blank)"
                         onChange={(e) => setItem(i.key, { description: e.target.value })} disabled={locked} />
                     ) : (
-                      <NativeSelect id={`${i.key}-product`} value={i.product_id} onChange={(e) => onProduct(i.key, e.target.value)} disabled={locked}
-                        aria-invalid={!!errors[`${i.key}.product_id`] || undefined}>
-                        <option value="">Select product…</option>
-                        {customerProducts(v.customer_id).concat(products.filter((p) => !p.is_active && p.id === i.product_id)).map((p) => (
-                          <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{p.customer_id && p.customer_id === v.customer_id ? " ★" : ""}</option>
-                        ))}
-                      </NativeSelect>
+                      <SearchSelect id={`${i.key}-product`} aria-label="Product" value={i.product_id} onChange={(val) => onProduct(i.key, val)} disabled={locked}
+                        aria-invalid={!!errors[`${i.key}.product_id`] || undefined} placeholder="Select product…" searchPlaceholder="Search name, size, ply, GSM…"
+                        options={customerProducts(v.customer_id).concat(products.filter((p) => !p.is_active && p.id === i.product_id))
+                          .map((p) => productOption(p as unknown as Record<string, unknown>, { star: !!p.customer_id && p.customer_id === v.customer_id }))} />
                     )}
                     {err(`${i.key}.product_id`)}
                     {(errors[`${i.key}.length`] || errors[`${i.key}.width`]) && <p className="text-xs text-breakdown">Enter the sheet size below (length × width).</p>}

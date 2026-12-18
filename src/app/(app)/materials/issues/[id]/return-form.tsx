@@ -43,9 +43,9 @@ export function ReturnForm({ issueId, lines }: { issueId: string; lines: L[] }) 
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[900px] text-sm">
-        <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Line</th><th className="text-right font-medium">Open</th><th className="w-28 font-medium">Consumed</th>
-          <th className="w-28 font-medium">Wastage</th><th className="w-28 font-medium">Damaged</th><th className="w-28 font-medium">Return to store</th><th className="font-medium">Reason</th><th className="text-right font-medium">Left open</th></tr></thead>
+      <div className="overflow-x-auto"><table className="data-table min-w-[900px] text-sm">
+        <thead><tr><th>Line</th><th className="text-right">Open</th><th className="w-28">Consumed</th>
+          <th className="w-28">Wastage</th><th className="w-28">Damaged</th><th className="w-28">Return to store</th><th>Reason</th><th className="text-right">Left open</th></tr></thead>
         <tbody>{lines.map((l) => { const left = l.open - sum(v[l.id]); return (
           <tr key={l.id} className="border-b last:border-0"><td className="py-1.5 text-xs">{l.label}</td><td className="text-right tabular-nums">{qty(l.open, l.unit)}</td>
             {(["consumed_qty", "wastage_qty", "damaged_qty", "returned_qty"] as const).map((k) => (

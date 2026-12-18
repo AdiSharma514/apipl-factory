@@ -23,15 +23,14 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
   const [newCat, setNewCat] = useState(String(categories[0]?.id ?? ""));
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [req, setReq] = useState(uid());
-  const locOpts = locations.filter((l) => l.is_active).map((l) => ({ value: l.id, label: `${l.location_code} — ${l.location_name}` }));
+  const locOpts = locations.filter((l) => l.is_active).map((l) => ({ value: l.id, label: String(l.location_name) }));
 
   let title = "", fields: FormField[] = [];
   if (dlg?.kind === "material") {
     const r = dlg.row, c = dlg.category, paper = !!c.is_paper, attrs = (c.attribute_keys as string[]) ?? [];
     const av = (r?.attributes ?? {}) as Record<string, unknown>;
-    title = r ? `Edit ${r.material_code}` : `New ${String(c.name).toLowerCase()} material`;
+    title = r ? `Edit ${r.material_name}` : `New ${String(c.name).toLowerCase()} material`;
     fields = [
-      ...(r ? [] : [{ name: "material_code", label: "Code", type: "text" as const, required: true, help: paper ? "e.g. KP-180-20 (capitals, digits, - / .)" : "e.g. INK-BLUE, WIRE-18" }]),
       { name: "material_name", label: "Name", type: "text", required: true, defaultValue: s(r?.material_name) },
       { name: "unit_id", label: "Unit", type: "select", options: units, defaultValue: s(r?.unit_id ?? c.default_unit_id) },
       ...(paper ? [{ name: "gsm", label: "GSM", type: "number" as const, required: true, defaultValue: s(r?.gsm) }, { name: "bf", label: "BF", type: "number" as const, defaultValue: s(r?.bf) },
@@ -52,17 +51,15 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
     ];
   } else if (dlg?.kind === "location") {
     const r = dlg.row;
-    title = r ? `Edit ${r.location_code}` : "New store location";
+    title = r ? `Edit ${r.location_name}` : "New store location";
     fields = [
-      ...(r ? [] : [{ name: "location_code", label: "Code", type: "text" as const, required: true, help: "e.g. GODOWN-2, RACK-A" }]),
       { name: "location_name", label: "Name", type: "text", required: true, defaultValue: s(r?.location_name) },
       ...(r ? [{ name: "is_active", label: "Status", type: "select" as const, options: yesNo, defaultValue: String(r.is_active) }] : []),
     ];
   } else if (dlg?.kind === "opening") {
     const m = dlg.material, paper = !!m.is_paper;
-    title = `Opening stock — ${m.material_code}`;
+    title = `Opening stock — ${m.material_name}`;
     fields = [
-      { name: "lot_number", label: paper ? "Reel ID (blank = next RL number)" : "Lot number (blank = automatic)", type: "text" },
       { name: "quantity", label: paper ? "Net weight kg" : "Quantity", type: "number", required: true, min: 0.001 },
       { name: "rate", label: "Rate per unit (₹)", type: "number", required: true, min: 0 },
       { name: "storage_location_id", label: "Location", type: "select", options: locOpts },
@@ -95,23 +92,23 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
         <div className="flex flex-wrap items-center gap-2"><SearchInput value={q} onChange={setQ} /><span className="flex-1" />
           <NativeSelect value={newCat} onChange={(e) => setNewCat(e.target.value)} className="w-52" aria-label="Category for new material">{categories.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{String(c.name)}</option>)}</NativeSelect>
           <Button onClick={() => setDlg({ kind: "material", category: categories.find((c) => c.id === newCat)! })}><Plus /> New material</Button></div>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Code</th><th className="font-medium">Name</th><th className="font-medium">Category</th><th className="font-medium">Spec / details</th>
-            <th className="text-right font-medium">Minimum</th><th className="text-right font-medium">Stock</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
-          <tbody>{materials.filter((m) => !q || [m.material_code, m.material_name, m.category_name].some((x) => String(x).toLowerCase().includes(q.toLowerCase()))).map((m) => (
-            <tr key={m.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(m.material_code)}</td><td>{String(m.material_name)}</td>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table min-w-[1000px] text-sm">
+          <thead><tr><th className="px-3">Material</th><th>Category</th><th>Spec / details</th>
+            <th className="text-right">Minimum</th><th className="text-right">Stock</th><th>Status</th><th className="px-3" /></tr></thead>
+          <tbody>{materials.filter((m) => !q || [m.material_name, m.category_name].some((x) => String(x).toLowerCase().includes(q.toLowerCase()))).map((m) => (
+            <tr key={m.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(m.material_name)}</td>
               <td className="text-xs">{String(m.category_name ?? materialCategoryLabels[String(m.category)])}</td>
               <td className="text-xs">{[m.gsm && `${Number(m.gsm)} GSM`, m.bf && `${Number(m.bf)} BF`, m.paper_grade, ...Object.entries((m.attributes ?? {}) as Record<string, unknown>).filter(([, x]) => x).map(([k, x]) => `${k.replace(/_/g, " ")}: ${String(x)}`)].filter(Boolean).join(" · ")}</td>
               <td className="text-right tabular-nums">{m.reorder_level !== null ? qty(m.reorder_level, m.unit_code) : "—"}</td><td className="text-right tabular-nums">{qty(m.stock_qty, m.unit_code)}</td>
               <td><ActiveBadge active={!!m.is_active} /></td>
               <td className="px-3 text-right whitespace-nowrap"><Button size="sm" variant="ghost" onClick={() => { setReq(uid()); setDlg({ kind: "opening", material: m }); }}>Opening stock</Button>
                 <Button size="sm" variant="ghost" onClick={() => setDlg({ kind: "material", row: m, category: catOf(m) })}>Edit</Button></td></tr>))}
-            {!materials.length && <tr><td colSpan={8} className="py-10 text-center text-muted-foreground">No materials yet.</td></tr>}</tbody></table></div>
+            {!materials.length && <tr><td colSpan={7} className="py-10 text-center text-muted-foreground">No materials yet.</td></tr>}</tbody></table></div>
       </>}
       {tab === "categories" && <>
         <Button onClick={() => setDlg({ kind: "category" })}><Plus /> New category</Button>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Category</th><th className="font-medium">Type</th><th className="font-medium">Extra fields</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table text-sm">
+          <thead><tr><th className="px-3">Category</th><th>Type</th><th>Extra fields</th><th>Status</th><th className="px-3" /></tr></thead>
           <tbody>{categories.map((c) => (
             <tr key={c.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(c.name)}</td><td className="text-xs">{c.is_paper ? "Paper — tracked reel by reel" : "Consumable — tracked by lot / batch"}</td>
               <td className="text-xs">{((c.attribute_keys as string[]) ?? []).join(", ") || "—"}</td><td><ActiveBadge active={!!c.is_active} /></td>
@@ -119,10 +116,10 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
       </>}
       {tab === "locations" && <>
         <Button onClick={() => setDlg({ kind: "location" })}><Plus /> New location</Button>
-        <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full [&_td]:pr-3 [&_th]:pr-3 text-sm">
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Code</th><th className="font-medium">Name</th><th className="font-medium">Status</th><th className="px-3" /></tr></thead>
+        <div className="overflow-x-auto rounded-lg border bg-card"><table className="data-table text-sm">
+          <thead><tr><th className="px-3">Location</th><th>Status</th><th className="px-3" /></tr></thead>
           <tbody>{locations.map((l) => (
-            <tr key={l.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(l.location_code)}</td><td>{String(l.location_name)}</td><td><ActiveBadge active={!!l.is_active} /></td>
+            <tr key={l.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(l.location_name)}</td><td><ActiveBadge active={!!l.is_active} /></td>
               <td className="px-3 text-right"><Button size="sm" variant="ghost" onClick={() => setDlg({ kind: "location", row: l })}>Edit</Button></td></tr>))}</tbody></table></div>
       </>}
       <FormDialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} title={title} fields={fields} successMessage="Saved" onSubmit={submit} />

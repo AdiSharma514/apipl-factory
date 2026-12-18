@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { LoadingSessionRow, PlanItemRow, ReturnItemRow, ReturnRow } from "@/lib/fg/types";
 import { ReturnsView } from "./returns-view";
+import { loadLocationNames } from "@/lib/fg/queries";
 
 export const metadata: Metadata = { title: "Returns" };
 
@@ -21,7 +22,7 @@ export default async function ReturnsPage() {
       <PageHeader eyebrow="Dispatch" title="Returns & reversals"
         description="Goods coming back are held as Returned – Pending Inspection. They become available stock only after an authorised inspection; damaged goods are kept separately." />
       <ReturnsView returns={(retRes.data ?? []) as ReturnRow[]} items={(itemsRes.data ?? []) as ReturnItemRow[]} sessions={(sessRes.data ?? []) as LoadingSessionRow[]}
-        plans={(plansRes.data ?? []) as PlanItemRow[]} perms={{ receive: ctx.can("dispatch.approve"), inspect: ctx.can("fg.approve") }} />
+        plans={(plansRes.data ?? []) as PlanItemRow[]} perms={{ receive: ctx.can("dispatch.approve"), inspect: ctx.can("fg.approve") }} locNames={await loadLocationNames(supabase)} />
     </div>
   );
 }

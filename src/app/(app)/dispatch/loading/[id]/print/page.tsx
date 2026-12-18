@@ -47,7 +47,7 @@ export default async function DispatchNote({ params }: { params: Promise<{ id: s
             <thead><tr className="border-b border-black text-left"><th className="py-1">#</th><th>Product</th><th>Size / ply</th><th>Job(s)</th><th className="text-right">Quantity</th></tr></thead>
             <tbody>
               {plans.filter((p) => p.dispatch_order_id === o.id).map((p) => (
-                <tr key={p.id} className="border-b border-gray-300"><td className="py-1">{p.line_no}</td><td>{p.product_code} {p.product_name}</td>
+                <tr key={p.id} className="border-b border-gray-300"><td className="py-1">{p.line_no}</td><td>{p.product_name}</td>
                   <td>{[dims(p), p.ply ? `${p.ply} ply` : null].filter(Boolean).join(" · ")}</td>
                   <td>{[...new Set(batches.filter((b) => b.plan_item_id === p.id).map((b) => b.job_number))].join(", ") || p.jobs}</td>
                   <td className="text-right font-semibold">{qty(sent(p))}</td></tr>

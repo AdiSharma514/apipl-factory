@@ -18,7 +18,7 @@ export default async function CostingSetupPage({ searchParams }: { searchParams:
     supabase.from("v_cost_rates").select("*").order("effective_from", { ascending: false }).limit(2000),
     supabase.from("costing_formulas").select("*").order("product_type").order("effective_from", { ascending: false }),
     supabase.from("processes").select("id, process_name").eq("is_active", true).order("sequence_no"),
-    supabase.from("machines").select("id, machine_code").eq("is_active", true).order("machine_code"),
+    supabase.from("machines").select("id, machine_name").eq("is_active", true).order("machine_name"),
   ]);
   return (
     <div className="mx-auto max-w-[1500px]">
@@ -26,7 +26,7 @@ export default async function CostingSetupPage({ searchParams }: { searchParams:
       <PageHeader eyebrow="Confidential" title="Cost heads, rates & formulas"
         description="Rates and formulas are history: a change is a new row from a new date, so costing versions already calculated never change." />
       <SetupView tab={tab} canManage={ctx.can("costing.manage")} heads={heads.data ?? []} rates={rates.data ?? []} formulas={formulas.data ?? []}
-        processes={(processes.data ?? []).map((p) => ({ value: p.id, label: p.process_name }))} machines={(machines.data ?? []).map((m) => ({ value: m.id, label: m.machine_code }))} />
+        processes={(processes.data ?? []).map((p) => ({ value: p.id, label: p.process_name }))} machines={(machines.data ?? []).map((m) => ({ value: m.id, label: m.machine_name }))} />
     </div>
   );
 }

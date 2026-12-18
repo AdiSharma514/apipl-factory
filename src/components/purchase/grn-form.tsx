@@ -86,9 +86,9 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
             </div>
             {l.include && (pl.is_paper ? (
               <div className="overflow-x-auto p-2">
-                <table className="w-full [&_td]:pr-3 [&_th]:pr-3 min-w-[1000px] text-sm">
-                  <thead><tr className="text-left text-xs text-muted-foreground"><th className="w-8 px-1">#</th><th className="font-medium">Mill reel no</th><th className="w-28 font-medium">Layer</th><th className="w-20 font-medium">GSM</th>
-                    <th className="w-20 font-medium">BF</th><th className="w-24 font-medium">Width mm</th><th className="w-24 font-medium">Gross kg</th><th className="w-24 font-medium">Core kg</th><th className="w-24 text-right font-medium">Net kg</th><th className="font-medium">Location</th><th className="w-20" /></tr></thead>
+                <table className="data-table min-w-[1000px] text-sm">
+                  <thead><tr><th className="w-8 px-1">#</th><th>Mill reel no</th><th className="w-28">Layer</th><th className="w-20">GSM</th>
+                    <th className="w-20">BF</th><th className="w-24">Width mm</th><th className="w-24">Gross kg</th><th className="w-24">Core kg</th><th className="w-24 text-right">Net kg</th><th>Location</th><th className="w-20" /></tr></thead>
                   <tbody>{l.reels.map((r, i) => (
                     <tr key={i}>
                       <td className="px-1 text-xs text-muted-foreground">{i + 1}</td>
@@ -108,7 +108,7 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
                 </table>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button size="sm" variant="ghost" onClick={() => upd(pl.po_item_id, (x) => ({ ...x, reels: [...x.reels, { ...(x.reels.at(-1) ?? blankReel(pl)), supplier_reel_number: "", gross_weight: "" }] }))}><Plus /> Add reel</Button>
-                  <span className="text-xs text-muted-foreground">{l.reels.filter((r) => r.gross_weight).length} reel(s). Each reel gets its own Reel ID when the GRN is received.</span>
+                  <span className="text-xs text-muted-foreground">{l.reels.filter((r) => r.gross_weight).length} reel(s). Each reel gets its own reel reference automatically when the GRN is received.</span>
                   <span className="flex-1" />
                   <Label className="text-xs">Line location</Label>
                   <NativeSelect className="w-56" value={l.storage_location_id} onChange={(e) => upd(pl.po_item_id, (x) => ({ ...x, storage_location_id: e.target.value }))}><option value="">—</option>{locations.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>
@@ -129,7 +129,7 @@ export function GrnForm({ id, poId, poNumber, supplier, lines: poLines, location
         <Button onClick={save} disabled={pending}>{pending && <Loader2 className="animate-spin" />}Save GRN (draft)</Button>
         <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Nothing goes into stock yet. After saving: <b>Receive</b> (Reel IDs are given, quantity checked against the PO) → <b>Quality inspection</b> → accepted material is added to inventory.</p>
+      <p className="text-xs text-muted-foreground">Nothing goes into stock yet. After saving: <b>Receive</b> (reel references are given, quantity checked against the PO) → <b>Quality inspection</b> → accepted material is added to inventory.</p>
     </div>
   );
 }

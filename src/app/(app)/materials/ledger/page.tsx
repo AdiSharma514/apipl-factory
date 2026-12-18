@@ -28,17 +28,17 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       <form className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3" method="get">
         <label className="text-xs">From<Input type="date" name="from" defaultValue={from} /></label>
         <label className="text-xs">To<Input type="date" name="to" defaultValue={to} /></label>
-        <label className="text-xs">Material<NativeSelect name="material" defaultValue={sp.material ?? ""} className="w-60"><option value="">All</option>{(mats ?? []).map((m) => <option key={m.id} value={m.id}>{m.material_code} — {m.material_name}</option>)}</NativeSelect></label>
+        <label className="text-xs">Material<NativeSelect name="material" defaultValue={sp.material ?? ""} className="w-60"><option value="">All</option>{(mats ?? []).map((m) => <option key={m.id} value={m.id}>{m.material_name}</option>)}</NativeSelect></label>
         <label className="text-xs">Type<NativeSelect name="type" defaultValue={sp.type ?? ""} className="w-48"><option value="">All</option>{Object.entries(ledgerTypeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect></label>
         <label className="text-xs">Reel / lot<Input name="reel" defaultValue={sp.reel ?? ""} placeholder="RL-…" /></label>
         <Button type="submit">Show</Button>
       </form>
-      <AnalyticsTable pageSize={50} initialSort={{ key: "id", dir: "desc" }}
-        cols={[{ key: "id", label: "Txn ID", type: "number", decimals: 0 }, { key: "at", label: "Date / time", type: "datetime" }, { key: "type", label: "Type" }, { key: "ref", label: "Reference" },
-          { key: "reel", label: "Reel / lot" }, { key: "material", label: "Material" }, { key: "job", label: "Job" }, { key: "in", label: "Qty in", type: "number", decimals: 3 },
+      <AnalyticsTable pageSize={50} initialSort={{ key: "at", dir: "desc" }}
+        cols={[{ key: "at", label: "Date / time", type: "datetime" }, { key: "type", label: "Type" }, { key: "ref", label: "Reference" },
+          { key: "reel", label: "Reel / lot reference" }, { key: "material", label: "Material" }, { key: "job", label: "Job" }, { key: "in", label: "Qty in", type: "number", decimals: 3 },
           { key: "out", label: "Qty out", type: "number", decimals: 3 }, { key: "floor", label: "Floor ±", type: "number", decimals: 3, help: "Change in material issued to the floor" },
           { key: "bal", label: "Balance after", type: "number", decimals: 3 }, { key: "user", label: "User" }, { key: "remarks", label: "Remarks" }]}
-        rows={(data ?? []).map((t) => ({ id: Number(t.transaction_id), at: t.txn_date, type: t.transaction_type, ref: t.reference_document, reel: t.lot_number, material: t.material_code,
+        rows={(data ?? []).map((t) => ({ id: Number(t.transaction_id), at: t.txn_date, type: t.transaction_type, ref: t.reference_document, reel: t.lot_number, material: t.material_name,
           job: t.job_number ?? "", in: Number(t.qty_in) || null, out: Number(t.qty_out) || null, floor: Number(t.floor_change) || null, bal: Number(t.balance_after), user: t.user_name, remarks: t.remarks ?? "" }))}
         empty="No movements in this period." />
       {(data?.length ?? 0) >= 5000 && <p className="mt-2 text-xs text-muted-foreground">Showing the latest 5,000 movements — narrow the dates or filters.</p>}

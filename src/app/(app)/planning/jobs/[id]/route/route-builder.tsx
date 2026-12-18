@@ -323,7 +323,7 @@ function SortableStep({
               <>
                 <OperationStatusBadge status={saved.status} />
                 {saved.machine_code ? (
-                  <span><span className="font-mono font-medium">{saved.machine_code}</span> · {saved.operator_name ?? "no operator"} · {fmtIst(saved.scheduled_start_at)} → {fmtIst(saved.scheduled_end_at)}</span>
+                  <span><span className="font-medium">{saved.machine_name ?? saved.machine_code}</span> · {saved.operator_name ?? "no operator"} · {fmtIst(saved.scheduled_start_at)} → {fmtIst(saved.scheduled_end_at)}</span>
                 ) : (
                   <span className={s.is_mandatory ? "text-pending" : "text-muted-foreground"}>No machine assigned</span>
                 )}

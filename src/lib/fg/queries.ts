@@ -8,7 +8,7 @@ export async function loadDispatchKpis(supabase: SupabaseClient): Promise<Dispat
 }
 
 export async function loadLocations(supabase: SupabaseClient) {
-  const { data } = await supabase.from("fg_storage_locations").select("id, location_code, location_name").eq("is_active", true).order("location_code");
+  const { data } = await supabase.from("fg_storage_locations").select("id, location_code, location_name").eq("is_active", true).order("location_name");
   return (data ?? []) as { id: string; location_code: string; location_name: string }[];
 }
 
@@ -28,4 +28,10 @@ export async function loadSupervisors(supabase: SupabaseClient) {
   return ((data ?? []) as unknown as { id: string; full_name: string; role: { code: string } | null }[])
     .filter((p) => ["super_admin", "manager", "dispatch_entry", "store_keeper"].includes(p.role?.code ?? ""))
     .map((p) => ({ id: p.id, full_name: p.full_name }));
+}
+
+/** location code → name, for screens whose rows carry only the code (all locations, inactive included). */
+export async function loadLocationNames(supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>) {
+  const { data } = await supabase.from("fg_storage_locations").select("location_code, location_name");
+  return Object.fromEntries((data ?? []).map((l) => [l.location_code as string, l.location_name as string])) as Record<string, string>;
 }

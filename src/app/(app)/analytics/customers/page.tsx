@@ -97,7 +97,7 @@ export default async function CustomersAnalyticsPage({ searchParams }: { searchP
                 { key: "reserved", label: "Reserved", type: "number" }, { key: "loaded", label: "Loading", type: "number" }, { key: "dispatched", label: "Dispatched", type: "number" },
                 { key: "pending", label: "Pending", type: "number" }, { key: "pct", label: "Fulfilment %", type: "percent" }, { key: "state", label: "State" }, { key: "stage", label: "Stage" },
                 { key: "overdue", label: "Days overdue", type: "number" }]}
-              rows={items.map((i) => ({ order: `${i.order_number} (${i.customer_po_number})`, href: `/planning/orders/${i.sales_order_id}`, customer: i.customer_name, product: `${i.product_code} ${i.product_name ?? ""}`.trim(),
+              rows={items.map((i) => ({ order: `${i.order_number} (${i.customer_po_number})`, href: `/planning/orders/${i.sales_order_id}`, customer: i.customer_name, product: i.product_name ?? i.product_code ?? "Custom sheet",
                 delivery: i.delivery_date, ordered: i.ordered_quantity, produced: i.produced_quantity, fg: i.fg_available, reserved: i.reserved, loaded: i.loaded, dispatched: i.dispatched,
                 pending: i.pending_dispatch, pct: i.fulfilment_pct, state: stateLabel[i.fulfilment_state] ?? i.fulfilment_state, stage: stageLabel[i.stage] ?? i.stage,
                 overdue: i.days_overdue || null, late: i.is_overdue }))} />

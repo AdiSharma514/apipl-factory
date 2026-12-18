@@ -53,7 +53,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
       const m = new Map<string, Record<string, string | number | null>>();
       for (const x of facts) {
         const k = `${x.entry_date}|${x.machine_id}`;
-        const r = m.get(k) ?? { date: x.entry_date, machine: `${x.machine_code} — ${x.machine_name}`, href: `/analytics/production?${dayQs(f, x.entry_date, x.entry_date, { machine: x.machine_id, tab: "jobs" })}`, planned: 0, gross: 0, accepted: 0, rejected: 0, rework: 0, entries: 0 };
+        const r = m.get(k) ?? { date: x.entry_date, machine: x.machine_name, href: `/analytics/production?${dayQs(f, x.entry_date, x.entry_date, { machine: x.machine_id, tab: "jobs" })}`, planned: 0, gross: 0, accepted: 0, rejected: 0, rework: 0, entries: 0 };
         r.gross = n(r.gross) + n(x.gross); r.accepted = n(r.accepted) + n(x.accepted); r.rejected = n(r.rejected) + n(x.rejected); r.rework = n(r.rework) + n(x.rework); r.entries = n(r.entries) + n(x.entries);
         m.set(k, r);
       }
@@ -82,7 +82,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     }
     case "machine_efficiency": {
       const rows = (await analytics<MachinePerfRow>(supabase, "analytics_machine_performance", f, { only })).map((r) => ({
-        machine: `${r.machine_code} — ${r.machine_name}`, href: `/analytics/machines?${analyticsQs(f, { machine: r.machine_id })}`, process: r.process_name,
+        machine: r.machine_name, href: `/analytics/machines?${analyticsQs(f, { machine: r.machine_id })}`, process: r.process_name,
         planned_h: n(r.planned_minutes) / 60, running_h: n(r.operating_minutes) / 60, down_h: n(r.downtime_minutes) / 60, breakdowns: n(r.breakdown_count),
         a: r.availability_pct, p: r.performance_pct, q: r.quality_pct, oee: r.oee_pct, rate: r.rate_per_hour, ideal: r.ideal_rate_per_hour, accepted: n(r.accepted), rej: pct(n(r.rejected), n(r.gross), 2), note: r.oee_note }));
       return { id, title: "Machine efficiency report", rows,
@@ -95,7 +95,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     }
     case "machine_downtime": {
       const rows = (await analytics<DowntimeEvent>(supabase, "analytics_downtime_events", f, { only })).map((e) => ({
-        number: e.downtime_number, href: `/analytics/downtime?${analyticsQs(f, { machine: e.machine_id })}`, machine: e.machine_code, process: e.process_name,
+        number: e.downtime_number, href: `/analytics/downtime?${analyticsQs(f, { machine: e.machine_id })}`, machine: e.machine_name ?? e.machine_code, process: e.process_name,
         kind: downtimeKindLabels[e.kind] ?? e.kind, category: e.category ? downtimeCategoryLabels[e.category] ?? e.category : "", reason: e.reason, started: e.started_at, ended: e.ended_at,
         in_period: n(e.minutes_in_period), total: n(e.total_minutes), shift: e.shift_code, job: e.job_number, resolution: e.is_open ? "OPEN" : e.resolution }));
       return { id, title: "Machine downtime report", rows,
@@ -110,8 +110,8 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
       const m = new Map<string, Record<string, string | number | null>>();
       for (const x of facts) {
         const k = `${x.production_job_id}|${x.machine_id}|${x.process_id}`;
-        const r = m.get(k) ?? { job: x.job_number, href: `/analytics/quality?${analyticsQs(f, { job: x.production_job_id })}`, customer: x.customer_name, product: x.product_code,
-          machine: x.machine_code, process: x.process_name, gross: 0, accepted: 0, rejected: 0, rework: 0 };
+        const r = m.get(k) ?? { job: x.job_number, href: `/analytics/quality?${analyticsQs(f, { job: x.production_job_id })}`, customer: x.customer_name, product: x.product_name ?? x.product_code ?? "Custom sheet",
+          machine: x.machine_name, process: x.process_name, gross: 0, accepted: 0, rejected: 0, rework: 0 };
         r.gross = n(r.gross) + n(x.gross); r.accepted = n(r.accepted) + n(x.accepted); r.rejected = n(r.rejected) + n(x.rejected); r.rework = n(r.rework) + n(x.rework);
         m.set(k, r);
       }
@@ -143,7 +143,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     }
     case "job_completion": {
       const rows = (await analytics<JobProgressRow>(supabase, "analytics_job_progress", f, { only })).map((j) => ({
-        job: j.job_number, href: `/planning/jobs/${j.production_job_id}`, customer: j.customer_name, product: j.product_code, order: j.order_number, status: j.status.replace(/_/g, " "),
+        job: j.job_number, href: `/planning/jobs/${j.production_job_id}`, customer: j.customer_name, product: j.product_name ?? j.product_code ?? "Custom sheet", order: j.order_number, status: j.status.replace(/_/g, " "),
         planned: n(j.planned_quantity), accepted: n(j.accepted_quantity), rejected: n(j.rejected_quantity), current: j.current_operation, done: j.completion_pct,
         expected: j.expected_completion_at, delivery: j.delivery_date, completed: j.actual_completion_at, delay: n(j.delay_days) }));
       return { id, title: "Job completion report", rows,
@@ -154,7 +154,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     }
     case "order_fulfilment": {
       const rows = (await analytics<FulfilmentRow>(supabase, "analytics_order_fulfilment", f, { only })).map((i) => ({
-        order: i.order_number, href: `/planning/orders/${i.sales_order_id}`, po: i.customer_po_number, customer: i.customer_name, product: i.product_code, delivery: i.delivery_date,
+        order: i.order_number, href: `/planning/orders/${i.sales_order_id}`, po: i.customer_po_number, customer: i.customer_name, product: i.product_name ?? i.product_code ?? "Custom sheet", delivery: i.delivery_date,
         ordered: n(i.ordered_quantity), produced: n(i.produced_quantity), fg: n(i.fg_available), reserved: n(i.reserved), loaded: n(i.loaded), dispatched: n(i.dispatched),
         pending: n(i.pending_dispatch), pct: i.fulfilment_pct, stage: i.stage.replace(/_/g, " "), overdue: i.days_overdue || null }));
       return { id, title: "Customer order fulfilment report", rows,
@@ -172,7 +172,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
       if (f.values.job) q = q.eq("production_job_id", f.values.job);
       const { data } = await q;
       const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => ({ lot: String(r.receipt_number), href: "/fg/stock", job: String(r.job_number), customer: String(r.customer_name),
-        product: String(r.product_code), available: n(r.available), reserved: n(r.reserved), loading: n(r.loading), hold: n(r.quality_hold), damaged: n(r.damaged), returned: n(r.returned_pending),
+        product: String(r.product_name ?? r.product_code ?? "Custom sheet"), available: n(r.available), reserved: n(r.reserved), loading: n(r.loading), hold: n(r.quality_hold), damaged: n(r.damaged), returned: n(r.returned_pending),
         on_hand: n(r.on_hand), locations: (r.locations as string) ?? "", age: n(r.age_days) }));
       return { id, title: "FG stock report (current)", rows,
         totals: { lot: "Total", available: sumBy(rows, (r) => r.available), reserved: sumBy(rows, (r) => r.reserved), loading: sumBy(rows, (r) => r.loading), hold: sumBy(rows, (r) => r.hold),
@@ -197,7 +197,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     case "material_consumption": {
       const usage = await analytics<MaterialUsageRow>(supabase, "analytics_material_usage", f, { only });
       const showCost = usage.some((u) => u.cost !== null);
-      const rows = usage.map((u) => ({ material: `${u.material_code} — ${u.material_name}`, href: `/analytics/materials?${analyticsQs(f)}`, category: materialCategoryLabels[u.category] ?? u.category,
+      const rows = usage.map((u) => ({ material: u.material_name, href: `/analytics/materials?${analyticsQs(f)}`, category: materialCategoryLabels[u.category] ?? u.category,
         gsm: u.gsm, job: u.job_number ?? "", customer: u.customer_name ?? "", machine: u.machine_code ?? "", layer: u.layer_position ? layerNames[u.layer_position] : "", unit: u.unit_code ?? "",
         received: n(u.received), issued: n(u.issued), consumed: n(u.consumed), returned: n(u.returned), wastage: n(u.wastage), cost: showCost ? u.cost : null }))
         .filter((r) => r.received || r.issued || r.consumed || r.returned || r.wastage);
@@ -211,7 +211,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
     }
     case "paper_consumption": {
       const rows = (await analytics<PaperRow>(supabase, "analytics_paper_consumption", f, { only })).map((p) => ({
-        job: p.job_number, href: `/planning/jobs/${p.production_job_id}`, customer: p.customer_name, product: p.product_code, ply: p.ply, sheet: p.deckle_mm ? `${n(p.deckle_mm)} × ${n(p.cut_mm)}` : "",
+        job: p.job_number, href: `/planning/jobs/${p.production_job_id}`, customer: p.customer_name, product: p.product_name ?? p.product_code ?? "Custom sheet", ply: p.ply, sheet: p.deckle_mm ? `${n(p.deckle_mm)} × ${n(p.cut_mm)}` : "",
         kgbox: p.kg_per_box, output: n(p.corrugation_output), theo: p.theoretical_kg, actual: p.actual_kg, waste_kg: p.actual_wastage_kg, waste: p.wastage_pct, plan: p.planned_estimate_kg,
         layers: (p.theoretical_layers ?? []).map((l) => `${l.name} ${l.kg}`).join("; "), alayers: p.actual_layers.map((l) => `${l.position ? layerNames[l.position] : "n/r"} ${l.kg}`).join("; "),
         note: p.status === "compared" ? "" : p.note }));
@@ -234,7 +234,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
       if (f.values.job) q = q.eq("production_job_id", f.values.job);
       const { data } = await q;
       const list = (data ?? []) as Record<string, unknown>[];
-      const base = (r: Record<string, unknown>) => ({ job: String(r.job_number), href: `/costing/jobs/${r.production_job_id}`, customer: String(r.customer_name), product: String(r.product_code) });
+      const base = (r: Record<string, unknown>) => ({ job: String(r.job_number), href: `/costing/jobs/${r.production_job_id}`, customer: String(r.customer_name), product: String(r.product_name ?? r.product_code ?? "Custom sheet") });
       if (id === "estimated_costing") return { id, title: "Estimated costing report", rows: list.map((r) => ({ ...base(r), version: n(r.estimate_version), qty: n(r.estimate_quantity),
           mat: n(r.est_material), conv: n(r.est_conversion), oh: n(r.est_overhead), other: n(r.est_other), total: n(r.estimated_total), box: r.estimated_per_box as number, complete: r.estimate_complete ? "Yes" : "Missing inputs" })),
         columns: [{ key: "job", label: "Job", type: "text", link: "href" }, { key: "customer", label: "Customer", type: "text" }, { key: "product", label: "Product", type: "text" }, { key: "version", label: "Version", type: "number" },

@@ -12,6 +12,8 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchSelect } from "@/components/ui/search-select";
+import { customerOption, productOption } from "@/lib/pick-options";
 import { ReasonDialog } from "@/components/planning/reason-dialog";
 import { PlanSheetItem, PlanTotals, toSheetItem } from "@/components/corrugation/plan-sheet";
 import type { CalcSettings, Layer, SheetValues } from "@/lib/corrugation/types";
@@ -124,10 +126,8 @@ export function PlanReview({
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1">
             <Label className="text-xs">Customer</Label>
-            <NativeSelect value={d.customer} onChange={(e) => setItemDec((x) => ({ ...x, [i.id]: { ...d, customer: e.target.value } }))}>
-              <option value="new">➕ New customer…</option>
-              {customers.map((c) => <option key={c.id} value={c.id}>{c.customer_name} ({c.customer_code})</option>)}
-            </NativeSelect>
+            <SearchSelect aria-label="Customer" value={d.customer} onChange={(val) => setItemDec((x) => ({ ...x, [i.id]: { ...d, customer: val } }))} searchPlaceholder="Search customer…"
+              options={[{ value: "new", label: "➕ New customer…" }, ...customers.map((c) => customerOption(c as unknown as Record<string, unknown>))]} />
           </div>
           {d.customer === "new" && (
             <div className="space-y-1">
@@ -164,10 +164,9 @@ export function PlanReview({
               {z.mode === "create_job" && (
                 <div className="space-y-1 sm:col-span-5">
                   <Label className="text-xs">Product</Label>
-                  <NativeSelect value={z.product} onChange={(e) => set({ product: e.target.value })}>
-                    <option value="">{z.type === "sheet" ? "Custom sheet — no product (size & spec kept on the order line)" : `➕ Create new ${TYPE_LABEL[z.type].toLowerCase()} product from this line`}</option>
-                    {custProducts.filter((p) => (z.type === "sheet") === (p.product_type === "sheet")).map((p) => <option key={p.id} value={p.id}>{p.product_code} — {p.product_name}{sameDims(p, s, i.ply) ? " ✓ same size" : ""}</option>)}
-                  </NativeSelect>
+                  <SearchSelect aria-label="Product" value={z.product} onChange={(val) => set({ product: val })} searchPlaceholder="Search name, size, ply…"
+                    options={[{ value: "", label: z.type === "sheet" ? "Custom sheet — no product (size & spec kept on the order line)" : `➕ Create new ${TYPE_LABEL[z.type].toLowerCase()} product from this line` },
+                      ...custProducts.filter((p) => (z.type === "sheet") === (p.product_type === "sheet")).map((p) => { const o = productOption(p as unknown as Record<string, unknown>); return { ...o, value: o.value || "-", label: `${o.label}${sameDims(p, s, i.ply) ? " ✓ same size" : ""}` }; })]} />
                 </div>
               )}
               {z.mode === "link_job" && (
@@ -307,7 +306,7 @@ function ApplyDialog({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1"><Label className="text-xs">Machine</Label>
                     <NativeSelect value={machineId} onChange={(e) => setMachineId(e.target.value)}>
-                      {machines.map((m) => <option key={m.id} value={m.id}>{m.machine_code} — {m.machine_name}</option>)}
+                      {machines.map((m) => <option key={m.id} value={m.id}>{m.machine_name}</option>)}
                     </NativeSelect></div>
                   <div className="space-y-1"><Label className="text-xs">Operator</Label>
                     <NativeSelect value={operatorId} onChange={(e) => setOperatorId(e.target.value)}>

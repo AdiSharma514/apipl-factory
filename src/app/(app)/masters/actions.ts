@@ -33,7 +33,8 @@ export async function saveMasterRecord(moduleKey: string, id: string | null, val
   }
 
   // Only whitelisted columns reach the database
-  const payload = Object.fromEntries(Object.entries(parsed.data).filter(([k]) => config.writable.includes(k)));
+  const createOnly = new Set(config.fields.filter((f) => f.createOnly).map((f) => f.name));
+  const payload = Object.fromEntries(Object.entries(parsed.data).filter(([k]) => config.writable.includes(k) && !(id && createOnly.has(k))));
 
   const supabase = await createClient();
   const query = id
@@ -43,7 +44,7 @@ export async function saveMasterRecord(moduleKey: string, id: string | null, val
 
   if (error) {
     const fieldErrors: Record<string, string> = {};
-    if (error.code === "23505") fieldErrors[/gst/i.test(error.message) ? "gst_number" : config.codeField] = friendlyDbError(error);
+    if (error.code === "23505") fieldErrors[/gst/i.test(error.message) ? "gst_number" : config.nameField] = friendlyDbError(error);
     return { ok: false, error: friendlyDbError(error), fieldErrors };
   }
   if (!data || data.length === 0) {

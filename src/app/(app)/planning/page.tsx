@@ -66,7 +66,7 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader eyebrow="Production Planning" title="Planning dashboard" description={`Plan for ${fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}`}
         actions={<DashboardLive tables={["production_jobs", "machine_assignments", "sales_orders"]} />} />
-      <DashboardFilters day={day} customers={customers} machines={machines.map((m) => ({ value: m.id, label: `${m.machine_code} — ${m.machine_name}` }))} values={sp} />
+      <DashboardFilters day={day} customers={customers} machines={machines.map((m) => ({ value: m.id, label: m.machine_name }))} values={sp} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
@@ -102,7 +102,7 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
               <TableBody>
                 {today.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell><span className="font-mono text-xs font-semibold">{s.machine_code}</span></TableCell>
+                    <TableCell><span className="text-xs font-semibold">{s.machine_name ?? s.machine_code}</span></TableCell>
                     <TableCell>
                       <Link href={`/planning/jobs/${s.production_job_id}`} className="inline-flex items-center gap-1.5 font-mono text-[13px] font-medium text-navy-900 hover:underline">
                         <span className={`size-2 rounded-full ${toneClasses[scheduleTone(s)].dot}`} />{s.job_number}
@@ -110,7 +110,7 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
                       <div className="text-xs text-muted-foreground">{s.process_name}</div>
                     </TableCell>
                     <TableCell className="max-w-[12rem] truncate">{s.customer_name}</TableCell>
-                    <TableCell className="hidden max-w-[12rem] truncate md:table-cell">{s.product_code}</TableCell>
+                    <TableCell className="hidden max-w-[12rem] truncate md:table-cell">{s.product_name}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(s.operation_quantity ?? s.planned_quantity, 0)}</TableCell>
                     <TableCell className="text-xs tabular-nums">{fmtIst(s.scheduled_start_at)} → {fmtIst(s.scheduled_end_at, { hour: "2-digit", minute: "2-digit", hour12: false })}</TableCell>
                     <TableCell><PriorityBadge priority={s.priority} /></TableCell>
@@ -133,7 +133,7 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
                   {unscheduled.slice(0, 12).map((j) => (
                     <TableRow key={j.id}>
                       <TableCell><Link href={`/planning/jobs/${j.id}`} className="font-mono text-[13px] font-medium text-navy-900 hover:underline">{j.job_number}</Link>
-                        <div className="text-xs text-muted-foreground">{j.operation_count === 0 ? "No route" : `${j.unassigned_mandatory_count} op(s) unassigned`} · {j.product_code}</div></TableCell>
+                        <div className="text-xs text-muted-foreground">{j.operation_count === 0 ? "No route" : `${j.unassigned_mandatory_count} op(s) unassigned`} · {j.product_name}</div></TableCell>
                       <TableCell className="max-w-[10rem] truncate">{j.customer_name}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatNumber(j.planned_quantity, 0)}</TableCell>
                       <TableCell className={j.is_overdue ? "text-breakdown" : ""}>{formatDate(j.delivery_date)}</TableCell>
@@ -180,7 +180,7 @@ export default async function PlanningDashboard({ searchParams }: { searchParams
             return (
               <div key={m.id} className="rounded-md border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0"><span className="font-mono text-xs font-semibold">{m.machine_code}</span> <span className="truncate text-xs text-muted-foreground">{m.machine_name}</span></div>
+                  <div className="min-w-0"><span className="truncate text-xs font-semibold">{m.machine_name}</span></div>
                   <MachineStatusBadge status={m.current_status as MachineStatus} />
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" title={`${Math.round(hours)} h booked of 168 h`}>

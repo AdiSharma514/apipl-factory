@@ -37,7 +37,7 @@ export default async function DashboardPage() {
   const [kpis, machines, todayEntries, openDowntime, delayedRes, wipRes, customers, products, operators, activity] = await Promise.all([
     prod ? loadKpis(supabase) : Promise.resolve(null),
     prod ? loadMachineLive(supabase) : Promise.resolve([] as MachineLive[]),
-    prod ? supabase.from("v_production_entries").select("machine_code, shift_code, accepted_quantity, rejected_quantity, gross_quantity").eq("entry_status", "posted").eq("entry_date", today).limit(5000) : Promise.resolve({ data: [] }),
+    prod ? supabase.from("v_production_entries").select("machine_name, shift_name, accepted_quantity, rejected_quantity, gross_quantity").eq("entry_status", "posted").eq("entry_date", today).limit(5000) : Promise.resolve({ data: [] }),
     prod ? supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at") : Promise.resolve({ data: [] }),
     prod && ctx.can("planning.view") ? supabase.from("v_production_jobs").select("id, job_number, customer_name, delivery_date, expected_completion_at, status, pending_quantity").eq("is_delayed", true).not("status", "in", "(completed,cancelled,draft)").order("delivery_date").limit(8) : Promise.resolve({ data: [] }),
     ctx.can("wip.view") ? supabase.from("v_wip_balances").select("process_name, operation_sequence, input_balance, output_balance, age_days").or("input_balance.gt.0,output_balance.gt.0").limit(5000) : Promise.resolve({ data: [] }),
@@ -71,12 +71,12 @@ export default async function DashboardPage() {
     operators !== null && { label: "Active operators", value: operators, icon: Factory, href: "/masters/operators" },
   ].filter(Boolean) as Kpi[];
 
-  const entries = (todayEntries.data ?? []) as { machine_code: string; shift_code: string | null; accepted_quantity: number; rejected_quantity: number; gross_quantity: number }[];
+  const entries = (todayEntries.data ?? []) as { machine_name: string; shift_name: string | null; accepted_quantity: number; rejected_quantity: number; gross_quantity: number }[];
   const byMachine = new Map<string, { acc: number; rej: number }>();
   const byShift = new Map<string, { acc: number; rej: number }>();
   for (const e of entries) {
-    const m = byMachine.get(e.machine_code) ?? { acc: 0, rej: 0 }; m.acc += Number(e.accepted_quantity); m.rej += Number(e.rejected_quantity); byMachine.set(e.machine_code, m);
-    const k = e.shift_code ?? "—"; const s = byShift.get(k) ?? { acc: 0, rej: 0 }; s.acc += Number(e.accepted_quantity); s.rej += Number(e.rejected_quantity); byShift.set(k, s);
+    const m = byMachine.get(e.machine_name) ?? { acc: 0, rej: 0 }; m.acc += Number(e.accepted_quantity); m.rej += Number(e.rejected_quantity); byMachine.set(e.machine_name, m);
+    const k = e.shift_name ?? "—"; const s = byShift.get(k) ?? { acc: 0, rej: 0 }; s.acc += Number(e.accepted_quantity); s.rej += Number(e.rejected_quantity); byShift.set(k, s);
   }
   const maxMachine = Math.max(1, ...[...byMachine.values()].map((v) => v.acc + v.rej));
   const wipByProcess = new Map<string, { seq: number; input: number; output: number; old: number }>();
@@ -126,7 +126,7 @@ export default async function DashboardPage() {
               <CardContent className="flex flex-wrap gap-3">
                 {downtime.map((d) => (
                   <Link key={d.id} href={`/production/machines/${d.machine_id}`} className={cn("rounded-md border px-3 py-2 text-sm hover:shadow-sm", d.kind === "breakdown" ? "border-breakdown/40 bg-breakdown-bg/50" : "border-service/40 bg-service-bg/50")}>
-                    <b className="font-mono">{d.machine_code}</b> · {d.kind === "breakdown" ? (d.category ? downtimeCategoryLabel[d.category] : "Breakdown") : "Maintenance"} · {minutesLabel(d.elapsed_minutes)}
+                    <b>{d.machine_name}</b> · {d.kind === "breakdown" ? (d.category ? downtimeCategoryLabel[d.category] : "Breakdown") : "Maintenance"} · {minutesLabel(d.elapsed_minutes)}
                     <div className="max-w-64 truncate text-xs text-muted-foreground">{d.reason}</div>
                   </Link>
                 ))}
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
                   {machines.map((m) => (
                     <Link key={m.id} href={`/production/machines/${m.id}`} className={cn("rounded-md border border-l-4 bg-card p-3 hover:shadow-sm", machineStatusInfo[m.display_status].tile)}>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0"><div className="font-mono text-xs font-semibold text-muted-foreground">{m.machine_code}</div><div className="truncate text-sm font-medium text-navy-900">{m.machine_name}</div></div>
+                        <div className="min-w-0"><div className="truncate text-sm font-medium text-navy-900">{m.machine_name}</div></div>
                         <MachineStatusBadge status={m.display_status} />
                       </div>
                       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
@@ -179,7 +179,7 @@ export default async function DashboardPage() {
                 {running.length === 0 && <p className="text-sm text-muted-foreground">No machine is running.</p>}
                 {running.map((m) => (
                   <Link key={m.id} href={m.operation_id ? `/production/operations/${m.operation_id}` : `/production/machines/${m.id}`} className="block rounded-md border p-3 hover:shadow-sm">
-                    <div className="flex justify-between text-sm"><b className="font-mono">{m.job_number}</b><span className="font-mono text-xs text-muted-foreground">{m.machine_code}</span></div>
+                    <div className="flex justify-between text-sm"><b className="font-mono">{m.job_number}</b><span className="text-xs text-muted-foreground">{m.machine_name}</span></div>
                     <div className="truncate text-xs text-muted-foreground">{m.process_name} · {m.customer_name}</div>
                     <div className="mt-1.5 flex items-center gap-2 text-xs">
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-running" style={{ width: `${Math.min(100, Number(m.progress_pct ?? 0))}%` }} /></div>
@@ -308,14 +308,14 @@ export default async function DashboardPage() {
             <ul className="grid gap-3 md:grid-cols-2">
               {(activity.data as { id: number; occurred_at: string; username: string | null; action: string; module: string; new_values: Record<string, unknown> | null; old_values: Record<string, unknown> | null }[]).map((a) => {
                 const v = a.new_values ?? a.old_values ?? {};
-                const label = String(v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.receipt_number ?? v.dispatch_number ?? v.loading_number ?? v.return_number ?? v.registration_number ?? v.location_code ?? v.transporter_name ?? v.job_number ?? v.order_number ?? v.customer_code ?? v.product_code ?? v.machine_code ?? v.employee_id ?? v.process_code ?? v.shift_code ?? v.code ?? v.email ?? v.key ?? v.target_email ?? "");
+                const label = String(v.customer_name ?? v.product_name ?? v.machine_name ?? v.material_name ?? v.supplier_name ?? v.employee_name ?? v.location_name ?? v.entry_number ?? v.transfer_number ?? v.downtime_number ?? v.receipt_number ?? v.dispatch_number ?? v.loading_number ?? v.return_number ?? v.registration_number ?? v.transporter_name ?? v.job_number ?? v.order_number ?? v.process_name ?? v.shift_name ?? v.name ?? v.email ?? v.key ?? v.target_email ?? "");
                 return (
                   <li key={a.id} className="flex gap-3 text-sm">
                     <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
                       <div className="truncate"><span className="font-medium">{a.username ?? "system"}</span>{" "}
                         <span className="text-muted-foreground">{a.action === "INSERT" ? "created" : a.action === "UPDATE" ? "updated" : a.action === "PASSWORD_RESET" ? "reset password for" : "deleted"}</span>{" "}
-                        <span>{a.module.replace(/_/g, " ")}</span> <span className="font-mono text-xs">{label}</span></div>
+                        <span>{a.module.replace(/_/g, " ")}</span> <span className="font-medium">{label}</span></div>
                       <div className="text-xs text-muted-foreground">{timeAgo(a.occurred_at)}</div>
                     </div>
                   </li>
