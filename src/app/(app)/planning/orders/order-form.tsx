@@ -12,13 +12,17 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { customerOption, productOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { saveSalesOrder } from "../actions";
+import { priceContext } from "@/app/(app)/sales/actions";
+import { inr, istDate, lineTaxable, r2 } from "@/lib/sales/meta";
 import { cn, formatNumber } from "@/lib/utils";
 
-export interface CustomerOpt { id: string; customer_code: string; customer_name: string; payment_terms: string | null; is_active: boolean; contact_person?: string | null; mobile?: string | null; gst_number?: string | null }
+export interface CustomerOpt { id: string; customer_code: string; customer_name: string; payment_terms: string | null; is_active: boolean; contact_person?: string | null; mobile?: string | null; gst_number?: string | null;
+  billing_address?: string | null; shipping_address?: string | null; freight_terms?: string | null; default_gst_pct?: number | null; customer_status?: string | null }
 export interface ProductOpt {
   id: string; product_code: string; product_name: string; customer_id: string | null; is_active: boolean;
   length: number | null; width: number | null; height: number | null; dimension_unit: string; ply: number;
   gsm_config: string | null; bf_config: string | null; board_spec: string | null; unit_id: string | null;
+  product_type?: string | null; hsn_code?: string | null; current_spec_id?: string | null;
 }
 export interface UnitOpt { id: string; code: string; name: string }
 
@@ -33,6 +37,7 @@ export interface OrderFormValues {
   delivery_date: string;
   payment_terms: string;
   remarks: string;
+  billing_address?: string; delivery_address?: string; freight_terms?: string; transport_instructions?: string;
   items: ItemValues[];
 }
 
@@ -47,6 +52,7 @@ export interface ItemValues {
   ordered_quantity: string; unit_id: string; delivery_date: string; remarks: string;
   job_quantity?: number;
   custom?: boolean; // custom sheet — no Product Master entry
+  rate?: string; discount_pct?: string; gst_pct?: string; freight_amount?: string; spec_revision_id?: string; spec_label?: string;
 }
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -55,6 +61,7 @@ export function emptyItem(): ItemValues {
   return {
     key: crypto.randomUUID(), product_id: "", description: "", length: "", width: "", height: "", dimension_unit: "mm",
     ply: "5", gsm_config: "", bf_config: "", board_spec: "", ordered_quantity: "", unit_id: "", delivery_date: "", remarks: "", custom: false,
+    rate: "", discount_pct: "0", gst_pct: "", freight_amount: "0",
   };
 }
 
@@ -63,11 +70,21 @@ export function OrderForm({
   customers,
   products,
   units,
+  basePath = "/planning/orders",
+  showPrices = false,
+  gstDefaults = { box: 5, sheet: 18 },
+  requestId,
 }: {
   initial: OrderFormValues;
   customers: CustomerOpt[];
   products: ProductOpt[];
   units: UnitOpt[];
+  /** where the order opens after saving (sales or planning screens) */
+  basePath?: string;
+  /** commercial fields (rate, discount, GST, freight); hidden fields keep the order's stored values */
+  showPrices?: boolean;
+  gstDefaults?: Record<string, number>;
+  requestId?: string;
 }) {
   const router = useRouter();
   const editing = !!initial.id;
@@ -78,6 +95,8 @@ export function OrderForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
+  const [ctxs, setCtxs] = useState<Record<string, Awaited<ReturnType<typeof priceContext>>>>({});
+  const [req] = useState(() => requestId ?? crypto.randomUUID());
 
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
@@ -91,7 +110,9 @@ export function OrderForm({
 
   function onCustomer(id: string) {
     const c = customers.find((x) => x.id === id);
-    setV((x) => ({ ...x, customer_id: id, payment_terms: x.payment_terms || c?.payment_terms || "" }));
+    setV((x) => ({ ...x, customer_id: id, payment_terms: x.payment_terms || c?.payment_terms || "",
+      billing_address: c?.billing_address ?? c?.shipping_address ?? x.billing_address ?? "", delivery_address: c?.shipping_address ?? c?.billing_address ?? x.delivery_address ?? "",
+      freight_terms: c?.freight_terms ?? x.freight_terms ?? "" }));
     setErrors((e) => ({ ...e, customer_id: "" }));
   }
 
@@ -103,11 +124,20 @@ export function OrderForm({
   function onProduct(key: string, id: string) {
     const p = productMap.get(id);
     if (!p) return setItem(key, { product_id: id });
+    const c = customers.find((x) => x.id === v.customer_id);
     setItem(key, {
       product_id: id, description: p.product_name, length: s(p.length), width: s(p.width), height: s(p.height),
       dimension_unit: p.dimension_unit, ply: s(p.ply), gsm_config: s(p.gsm_config), bf_config: s(p.bf_config),
-      board_spec: s(p.board_spec), unit_id: s(p.unit_id),
+      board_spec: s(p.board_spec), unit_id: s(p.unit_id), spec_revision_id: "",
+      gst_pct: String(c?.default_gst_pct ?? gstDefaults[p.product_type ?? "box"] ?? 5),
     });
+    if (showPrices && v.customer_id) {
+      void priceContext(v.customer_id, id).then((r) => {
+        setCtxs((m) => ({ ...m, [key]: r }));
+        const agreed = r.ok ? r.data.agreement[0]?.rate : undefined;
+        if (agreed !== undefined) setV((x) => ({ ...x, items: x.items.map((i) => (i.key === key && !i.rate ? { ...i, rate: String(agreed) } : i)) }));
+      });
+    }
   }
 
   function validate() {
@@ -129,6 +159,7 @@ export function OrderForm({
         if (parts.some((x) => !/^\d+(\.\d+)?$/.test(x))) e[`${i.key}.${k}`] = `${label}: numbers separated by /`;
         else if (parts.length !== Number(i.ply)) e[`${i.key}.${k}`] = `${label} needs ${i.ply} values`;
       }
+      if (showPrices && i.rate !== "" && i.rate !== undefined && !(Number(i.rate) >= 0)) e[`${i.key}.rate`] = "Rate must be a number";
       if (Object.keys(e).some((k) => k.startsWith(i.key))) setOpen((o) => ({ ...o, [i.key]: true }));
     }
     if (needsReason && reason.trim().length < 3) e.reason = "A reason is required to edit a confirmed order";
@@ -145,14 +176,19 @@ export function OrderForm({
       return;
     }
     start(async () => {
-      const header = {
+      const header: Record<string, unknown> = {
         customer_id: v.customer_id, customer_po_number: v.customer_po_number.trim(), po_date: v.po_date, order_date: v.order_date,
         delivery_date: v.delivery_date, payment_terms: v.payment_terms, remarks: v.remarks,
+        billing_address: v.billing_address ?? "", delivery_address: v.delivery_address ?? "", freight_terms: v.freight_terms ?? "", transport_instructions: v.transport_instructions ?? "",
+        ...(editing ? {} : { client_request_id: req }),
       };
       const items = v.items.map((i) => ({
         id: i.id ?? null, product_id: i.custom ? null : i.product_id, item_type: i.custom ? "sheet" : null, description: i.description, length: i.length, width: i.width, height: i.height,
         dimension_unit: i.dimension_unit, ply: i.ply, gsm_config: i.gsm_config, bf_config: i.bf_config, board_spec: i.board_spec,
         ordered_quantity: Number(i.ordered_quantity), unit_id: i.unit_id, delivery_date: i.delivery_date, remarks: i.remarks,
+        ...(i.spec_revision_id ? { spec_revision_id: i.spec_revision_id } : {}),
+        // without the price fields on screen the stored prices are kept
+        ...(showPrices ? { rate: i.rate ?? "", discount_pct: i.discount_pct || "0", gst_pct: i.gst_pct ?? "", freight_amount: i.freight_amount || "0" } : {}),
       }));
       const res = await saveSalesOrder(initial.id ?? null, header, items, reason);
       if (!res.ok) {
@@ -160,12 +196,13 @@ export function OrderForm({
         return;
       }
       toast.success(editing ? "Order updated" : "Order created as draft");
-      router.push(`/planning/orders/${res.data ?? initial.id}`);
+      router.push(`${basePath}/${res.data ?? initial.id}`);
       router.refresh();
     });
   }
 
   const total = v.items.reduce((t, i) => t + (Number(i.ordered_quantity) || 0), 0);
+  const money = v.items.reduce((t, i) => { const tax = lineTaxable(i.ordered_quantity, i.rate, i.discount_pct, i.freight_amount); return { tax: t.tax + tax, gst: t.gst + r2(tax * Number(i.gst_pct || 0) / 100) }; }, { tax: 0, gst: 0 });
   const err = (k: string) => errors[k] && <p className="text-xs text-breakdown">{errors[k]}</p>;
 
   return (
@@ -205,6 +242,22 @@ export function OrderForm({
             <Label htmlFor="terms">Payment Terms</Label>
             <Input id="terms" value={v.payment_terms} onChange={(e) => setHeader("payment_terms", e.target.value)} placeholder="From customer master" />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="freight_terms">Freight Terms</Label>
+            <Input id="freight_terms" value={v.freight_terms ?? ""} onChange={(e) => setHeader("freight_terms", e.target.value)} placeholder="Ex-works / FOR destination" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+            <Label htmlFor="transport">Transport Instructions</Label>
+            <Input id="transport" value={v.transport_instructions ?? ""} onChange={(e) => setHeader("transport_instructions", e.target.value)} placeholder="Vehicle type, delivery window, documents…" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="billing">Billing Address</Label>
+            <Textarea id="billing" rows={2} value={v.billing_address ?? ""} onChange={(e) => setHeader("billing_address", e.target.value)} placeholder="From customer master" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="delivery_address">Delivery Address</Label>
+            <Textarea id="delivery_address" rows={2} value={v.delivery_address ?? ""} onChange={(e) => setHeader("delivery_address", e.target.value)} placeholder="From customer master" />
+          </div>
           <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
             <Label htmlFor="remarks">Remarks</Label>
             <Textarea id="remarks" rows={2} value={v.remarks} onChange={(e) => setHeader("remarks", e.target.value)} />
@@ -218,9 +271,10 @@ export function OrderForm({
             <CardTitle>Products</CardTitle>
             <CardDescription>Specification is copied from the Product Master and stored with the order; edit it here if this PO differs.</CardDescription>
           </div>
-          <div className="text-right text-sm">
-            <div className="text-xs text-muted-foreground">Total quantity</div>
-            <div className="font-semibold tabular-nums">{formatNumber(total, 0)}</div>
+          <div className="flex gap-6 text-right text-sm">
+            <div><div className="text-xs text-muted-foreground">Total quantity</div><div className="font-semibold tabular-nums">{formatNumber(total, 0)}</div></div>
+            {showPrices && <div><div className="text-xs text-muted-foreground">Order value (incl. GST)</div><div className="font-semibold tabular-nums">{inr(money.tax + money.gst)}</div>
+              <div className="text-[11px] text-muted-foreground">taxable {inr(money.tax)}</div></div>}
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -283,6 +337,40 @@ export function OrderForm({
                       <Trash2 className="text-breakdown" />
                     </Button>
                   </div>
+                  {showPrices && (
+                    <div className="grid gap-2 sm:col-span-12 sm:grid-cols-12">
+                      <div className="space-y-1 sm:col-span-3">
+                        <Label className="text-xs">Agreed rate ₹</Label>
+                        <Input type="number" inputMode="decimal" min="0" step="0.01" value={i.rate ?? ""} onChange={(e) => setItem(i.key, { rate: e.target.value })} aria-label={`Item ${idx + 1} rate`}
+                          aria-invalid={!!errors[`${i.key}.rate`] || undefined} placeholder="Customer agreed price" />
+                        {err(`${i.key}.rate`)}
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label className="text-xs">Discount %</Label>
+                        <Input type="number" min="0" max="100" value={i.discount_pct ?? "0"} onChange={(e) => setItem(i.key, { discount_pct: e.target.value })} aria-label={`Item ${idx + 1} discount`} />
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label className="text-xs">GST %</Label>
+                        <NativeSelect value={i.gst_pct ?? ""} onChange={(e) => setItem(i.key, { gst_pct: e.target.value })} aria-label={`Item ${idx + 1} GST`}>
+                          <option value="">Default</option>{["0", "5", "12", "18", "28"].map((g) => <option key={g} value={g}>{g}%</option>)}
+                        </NativeSelect>
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label className="text-xs">Freight ₹ (line)</Label>
+                        <Input type="number" min="0" step="0.01" value={i.freight_amount ?? "0"} onChange={(e) => setItem(i.key, { freight_amount: e.target.value })} aria-label={`Item ${idx + 1} freight`} />
+                      </div>
+                      <div className="flex flex-col justify-end text-right text-sm sm:col-span-3">
+                        <span className="text-[11px] text-muted-foreground">Line total incl. GST</span>
+                        <span className="font-semibold tabular-nums">{(() => { const t = lineTaxable(i.ordered_quantity, i.rate, i.discount_pct, i.freight_amount); return inr(t + r2(t * Number(i.gst_pct || 0) / 100)); })()}</span>
+                      </div>
+                      {(() => { const c = ctxs[i.key]; if (!c || !c.ok) return null; const { agreement, last_quoted: lq, last_ordered: lo } = c.data;
+                        return (agreement.length || lq || lo) ? <p className="text-[11px] text-muted-foreground sm:col-span-12">
+                          {agreement.length > 0 && <>Agreed: {agreement.map((a) => `${inr(a.rate)}${Number(a.min_quantity) > 0 ? ` (≥${Number(a.min_quantity)})` : ""}`).join(", ")} · </>}
+                          {lq && <>Last quoted {inr(lq.final_rate ?? lq.rate)} ({lq.number}, {istDate(lq.date)}) · </>}
+                          {lo && <>Last ordered {inr(lo.rate)} ({lo.number}, {istDate(lo.date)})</>}</p> : <p className="text-[11px] text-muted-foreground sm:col-span-12">No earlier price for this customer and product.</p>; })()}
+                    </div>
+                  )}
+                  {i.spec_label && <p className="text-[11px] text-muted-foreground sm:col-span-12">Specification {i.spec_label} — kept on this order even if the product gets a new revision.</p>}
                   {!isOpen && (i.product_id || i.custom) && (
                     <div className="text-xs text-muted-foreground sm:col-span-12">
                       {[i.length, i.width, i.height].filter(Boolean).join(" × ")} {i.dimension_unit} · {i.ply} ply

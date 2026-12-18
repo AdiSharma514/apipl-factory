@@ -277,6 +277,10 @@ select pt.fails('executive cannot change the price of an approved order', :SE::u
   (select jsonb_agg(jsonb_build_object('id', id, 'product_id', product_id, 'ordered_quantity', ordered_quantity, 'rate', 40)) from public.order_items where sales_order_id = %L), 'cheaper')$q$,
   pt.id('so'), pt.id('cust'), pt.id('so')), 'permission');
 select pt.check('approved price unchanged', (select rate = 50 from public.order_items where sales_order_id = pt.id('so')));
+select pt.ok('planning-screen edit without prices (manager, with reason)', :MGR::uuid, format($q$select public.save_sales_order(%L, jsonb_build_object('customer_id', %L, 'customer_po_number', 'SS/PO/881', 'delivery_date', app_private.ist_today() + 21),
+  (select jsonb_agg(jsonb_build_object('id', id, 'product_id', product_id, 'ordered_quantity', ordered_quantity, 'remarks', 'Pallet of 50')) from public.order_items where sales_order_id = %L), 'Delivery moved by a day')$q$,
+  pt.id('so'), pt.id('cust'), pt.id('so')));
+select pt.check('edit without prices keeps rate, GST, discount and HSN', (select rate = 50 and gst_pct = 5 and discount_pct = 0 and hsn_code = '4819' and remarks = 'Pallet of 50' from public.order_items where sales_order_id = pt.id('so')));
 
 -- ---------------------------------------------------------------------------
 -- Spec revision does not touch the approved order

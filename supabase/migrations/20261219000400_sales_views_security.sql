@@ -267,3 +267,9 @@ begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- sales users read the sales defaults (GST, HSN, validity, terms, approval limits) and the company details printed on quotations
+drop policy if exists settings_select_sales on public.application_settings;
+create policy settings_select_sales on public.application_settings for select to authenticated
+  using (plant_id is null and (key like 'sales.%' or key in ('company.name', 'company.gstin', 'company.address', 'company.state', 'company.phone', 'company.email', 'company.pan'))
+         and (select public.has_permission('sales.view') or public.has_permission('quotations.manage') or public.has_permission('orders.manage')));

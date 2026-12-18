@@ -53,6 +53,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
         description={`${o.customer_name} · PO ${o.customer_po_number}`}
         actions={
           <OrderActions
+            approveHref={ctx.can("sales.view") ? `/sales/orders/${o.id}` : undefined}
             orderId={o.id}
             status={o.status}
             hasJobs={jobRows.some((j) => j.status !== "cancelled")}

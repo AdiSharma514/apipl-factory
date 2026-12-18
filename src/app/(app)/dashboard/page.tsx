@@ -67,8 +67,8 @@ export default async function DashboardPage() {
     { label: "Jobs completed today", value: kpis.jobs_completed_today, icon: PackageCheck, href: "/reports?tab=job" },
     { label: "Delayed jobs", value: kpis.delayed_jobs, icon: Clock, href: "/planning/jobs", tone: kpis.delayed_jobs ? "text-pending" : undefined },
   ] : [
-    customers !== null && { label: "Active customers", value: customers, icon: Users, href: "/masters/customers" },
-    products !== null && { label: "Active products", value: products, icon: Boxes, href: "/masters/products" },
+    customers !== null && { label: "Active customers", value: customers, icon: Users, href: "/sales/customers" },
+    products !== null && { label: "Active products", value: products, icon: Boxes, href: "/sales/products" },
     operators !== null && { label: "Active operators", value: operators, icon: Factory, href: "/masters/operators" },
   ].filter(Boolean) as Kpi[];
 

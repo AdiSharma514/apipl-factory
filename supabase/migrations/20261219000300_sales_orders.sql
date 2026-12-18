@@ -69,8 +69,12 @@ create or replace view public.v_order_items as
     COALESCE(js.job_quantity, 0::numeric) AS job_quantity,
     GREATEST(i.ordered_quantity - i.cancelled_quantity - COALESCE(js.job_quantity, 0::numeric), 0::numeric) AS remaining_quantity,
     COALESCE(js.job_count, 0::bigint) AS job_count, COALESCE(js.completed_quantity, 0::numeric) AS completed_quantity,
-    i.cancelled_quantity, i.spec_revision_id, (select r.revision_no from public.product_spec_revisions r where r.id = i.spec_revision_id) AS spec_revision_no
+    i.cancelled_quantity, i.spec_revision_id, (select r.revision_no from public.product_spec_revisions r where r.id = i.spec_revision_id) AS spec_revision_no,
+    -- prices only for users who may see them
+    case when pr.ok then i.rate end AS rate, case when pr.ok then i.discount_pct end AS discount_pct, case when pr.ok then i.gst_pct end AS gst_pct,
+    case when pr.ok then i.freight_amount end AS freight_amount, i.hsn_code, case when pr.ok then i.agreed_rate end AS agreed_rate
    FROM order_items i
+     CROSS JOIN LATERAL (select (public.has_permission('pricing.view') or public.has_permission('orders.approve') or public.has_permission('receipts.manage')) AS ok) pr
      JOIN sales_orders o ON o.id = i.sales_order_id
      JOIN customers c ON c.id = o.customer_id
      LEFT JOIN products p ON p.id = i.product_id
@@ -165,15 +169,27 @@ begin
     if nullif(item->>'id', '') is not null then
       select * into existing from public.order_items where id = (item->>'id')::uuid and sales_order_id = v_id;
       if not found then raise exception 'Item does not belong to this order.'; end if;
+      -- a form that does not carry prices (e.g. the planning screen) keeps the line's commercial values
+      if not (item ? 'rate') then v_rate := coalesce(existing.rate, v_rate); end if;
+      if not (item ? 'gst_pct') then v_gst := coalesce(existing.gst_pct, v_gst); end if;
+      if not (item ? 'discount_pct') then item := item || jsonb_build_object('discount_pct', existing.discount_pct); end if;
+      if not (item ? 'freight_amount') then item := item || jsonb_build_object('freight_amount', existing.freight_amount); end if;
+      if not (item ? 'hsn_code') then item := item || jsonb_build_object('hsn_code', existing.hsn_code); end if;
       if ord.status <> 'draft' and (v_rate is distinct from existing.rate or coalesce(nullif(item->>'discount_pct', '')::numeric, 0) <> existing.discount_pct) then commercial_change := true; end if;
       update public.order_items set
         product_id = prod.id, item_type = coalesce(nullif(item->>'item_type', '')::public.product_type, item_type),
-        description = nullif(trim(item->>'description'), ''),
-        length = nullif(item->>'length', '')::numeric, width = nullif(item->>'width', '')::numeric, height = nullif(item->>'height', '')::numeric,
-        dimension_unit = coalesce(nullif(item->>'dimension_unit', ''), 'mm'), ply = coalesce(nullif(item->>'ply', '')::smallint, ply),
-        gsm_config = nullif(trim(item->>'gsm_config'), ''), bf_config = nullif(trim(item->>'bf_config'), ''), board_spec = nullif(trim(item->>'board_spec'), ''),
-        ordered_quantity = v_qty, unit_id = nullif(item->>'unit_id', '')::uuid, delivery_date = nullif(item->>'delivery_date', '')::date,
-        remarks = nullif(trim(item->>'remarks'), ''), status = 'open',
+        -- fields the form did not send are kept as they are
+        description = case when item ? 'description' then nullif(trim(item->>'description'), '') else description end,
+        length = case when item ? 'length' then nullif(item->>'length', '')::numeric else length end,
+        width = case when item ? 'width' then nullif(item->>'width', '')::numeric else width end,
+        height = case when item ? 'height' then nullif(item->>'height', '')::numeric else height end,
+        dimension_unit = coalesce(nullif(item->>'dimension_unit', ''), dimension_unit, 'mm'), ply = coalesce(nullif(item->>'ply', '')::smallint, ply),
+        gsm_config = case when item ? 'gsm_config' then nullif(trim(item->>'gsm_config'), '') else gsm_config end,
+        bf_config = case when item ? 'bf_config' then nullif(trim(item->>'bf_config'), '') else bf_config end,
+        board_spec = case when item ? 'board_spec' then nullif(trim(item->>'board_spec'), '') else board_spec end,
+        ordered_quantity = v_qty, unit_id = case when item ? 'unit_id' then nullif(item->>'unit_id', '')::uuid else unit_id end,
+        delivery_date = case when item ? 'delivery_date' then nullif(item->>'delivery_date', '')::date else delivery_date end,
+        remarks = case when item ? 'remarks' then nullif(trim(item->>'remarks'), '') else remarks end, status = 'open',
         spec_revision_id = coalesce(nullif(item->>'spec_revision_id', '')::uuid, case when prod.id is distinct from existing.product_id then null else spec_revision_id end),
         rate = v_rate, discount_pct = coalesce(nullif(item->>'discount_pct', '')::numeric, 0), gst_pct = v_gst,
         freight_amount = coalesce(nullif(item->>'freight_amount', '')::numeric, 0), hsn_code = coalesce(nullif(trim(item->>'hsn_code'), ''), prod.hsn_code, hsn_code),
