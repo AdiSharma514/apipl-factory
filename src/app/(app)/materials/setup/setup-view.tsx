@@ -8,6 +8,7 @@ import { ActiveBadge } from "@/components/ui/status-badge";
 import { FormDialog, type FormField } from "@/components/fg/form-dialog";
 import { materialCategoryLabels } from "@/lib/analytics/meta";
 import { qty, todayIst } from "@/lib/purchase/meta";
+import { PAPER_KINDS, fmtInches, inchesToMm, mmToInches } from "@/lib/units";
 import { receiveMaterial, saveMaterial } from "../../analytics/actions";
 import { saveMaterialCategory, saveRmLocation } from "../../purchase/actions";
 
@@ -18,7 +19,7 @@ const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const yesNo = [{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }];
 
-export function SetupView({ tab, materials, categories, locations, units, suppliers }: { tab: string; materials: R[]; categories: R[]; locations: R[]; units: Opt[]; suppliers: Opt[] }) {
+export function SetupView({ tab, materials, categories, locations, units, suppliers, nextReel }: { tab: string; materials: R[]; categories: R[]; locations: R[]; units: Opt[]; suppliers: Opt[]; nextReel?: string }) {
   const [q, setQ] = useState("");
   const [newCat, setNewCat] = useState(String(categories[0]?.id ?? ""));
   const [dlg, setDlg] = useState<Dlg | null>(null);
@@ -33,7 +34,8 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
     fields = [
       { name: "material_name", label: "Name", type: "text", required: true, defaultValue: s(r?.material_name) },
       { name: "unit_id", label: "Unit", type: "select", options: units, defaultValue: s(r?.unit_id ?? c.default_unit_id) },
-      ...(paper ? [{ name: "gsm", label: "GSM", type: "number" as const, required: true, defaultValue: s(r?.gsm) }, { name: "bf", label: "BF", type: "number" as const, defaultValue: s(r?.bf) },
+      ...(paper ? [{ name: "paper_kind", label: "Paper type", type: "select" as const, options: [...PAPER_KINDS], defaultValue: s(r?.paper_kind), help: "SK = Semi Kraft, VK = Virgin Kraft" },
+        { name: "gsm", label: "GSM", type: "number" as const, required: true, defaultValue: s(r?.gsm) }, { name: "bf", label: "BF", type: "number" as const, defaultValue: s(r?.bf) },
         { name: "paper_grade", label: "Paper grade", type: "text" as const, defaultValue: s(r?.paper_grade) }] : []),
       ...attrs.map((k) => ({ name: `attr_${k}`, label: k.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()), type: "text" as const, defaultValue: s(av[k]) })),
       { name: "reorder_level", label: "Minimum stock (low-stock alert below this)", type: "number", min: 0, defaultValue: s(r?.reorder_level) },
@@ -64,7 +66,9 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
       { name: "rate", label: "Rate per unit (₹)", type: "number", required: true, min: 0 },
       { name: "storage_location_id", label: "Location", type: "select", options: locOpts },
       { name: "supplier_id", label: "Supplier", type: "select", options: suppliers },
-      ...(paper ? [{ name: "supplier_reel_number", label: "Mill reel number", type: "text" as const }, { name: "reel_size_mm", label: "Width mm", type: "number" as const, required: true, defaultValue: s(m.reel_size_mm) },
+      ...(paper ? [{ name: "lot_number", label: "AP number", type: "text" as const, help: `From the reel label, e.g. AP-33519 or just 33519. Leave blank to give the next number${nextReel ? ` (${nextReel})` : ""}.` },
+        { name: "supplier_reel_number", label: "Mill reel number", type: "text" as const },
+        { name: "width_in", label: "Width (inches)", type: "number" as const, required: true, min: 1, defaultValue: mmToInches(m.reel_size_mm), help: "e.g. 32, 36, 44 — saved in mm as well (1 inch = 25.4 mm)" },
         { name: "gsm", label: "GSM", type: "number" as const, defaultValue: s(m.gsm) }, { name: "bf", label: "BF", type: "number" as const, defaultValue: s(m.bf) }]
         : [{ name: "batch_number", label: "Batch", type: "text" as const }]),
       { name: "received_date", label: "Received on", type: "date", defaultValue: todayIst() },
@@ -82,7 +86,8 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
     if (dlg.kind === "category") return saveMaterialCategory(dlg.row?.id ?? null, { ...v, ...active, attribute_keys: v.attribute_keys.split(",").map((x) => x.trim()).filter(Boolean) });
     if (dlg.kind === "location") return saveRmLocation(dlg.row?.id ?? null, { ...v, ...active });
     const sup = suppliers.find((x) => x.value === v.supplier_id);
-    return receiveMaterial({ ...v, material_id: dlg.material.id, supplier_name: sup?.label ?? "", remarks: "Opening stock", client_request_id: req });
+    const { width_in, ...rest } = v;
+    return receiveMaterial({ ...rest, ...(width_in ? { reel_size_mm: inchesToMm(width_in) } : {}), lot_number: (v.lot_number ?? "").trim().toUpperCase(), material_id: dlg.material.id, supplier_name: sup?.label ?? "", remarks: "Opening stock", client_request_id: req });
   }
 
   const catOf = (m: R) => categories.find((c) => c.id === m.category_id) ?? categories[0];
@@ -98,7 +103,7 @@ export function SetupView({ tab, materials, categories, locations, units, suppli
           <tbody>{materials.filter((m) => !q || [m.material_name, m.category_name].some((x) => String(x).toLowerCase().includes(q.toLowerCase()))).map((m) => (
             <tr key={m.id} className="border-b last:border-0"><td className="px-3 py-2 font-medium">{String(m.material_name)}</td>
               <td className="text-xs">{String(m.category_name ?? materialCategoryLabels[String(m.category)])}</td>
-              <td className="text-xs">{[m.gsm && `${Number(m.gsm)} GSM`, m.bf && `${Number(m.bf)} BF`, m.paper_grade, ...Object.entries((m.attributes ?? {}) as Record<string, unknown>).filter(([, x]) => x).map(([k, x]) => `${k.replace(/_/g, " ")}: ${String(x)}`)].filter(Boolean).join(" · ")}</td>
+              <td className="text-xs">{[m.paper_kind && String(m.paper_kind), m.gsm && `${Number(m.gsm)} GSM`, m.bf && `${Number(m.bf)} BF`, m.paper_grade, m.reel_size_mm && fmtInches(m.reel_size_mm), ...Object.entries((m.attributes ?? {}) as Record<string, unknown>).filter(([, x]) => x).map(([k, x]) => `${k.replace(/_/g, " ")}: ${String(x)}`)].filter(Boolean).join(" · ")}</td>
               <td className="text-right tabular-nums">{m.reorder_level !== null ? qty(m.reorder_level, m.unit_code) : "—"}</td><td className="text-right tabular-nums">{qty(m.stock_qty, m.unit_code)}</td>
               <td><ActiveBadge active={!!m.is_active} /></td>
               <td className="px-3 text-right whitespace-nowrap"><Button size="sm" variant="ghost" onClick={() => { setReq(uid()); setDlg({ kind: "opening", material: m }); }}>Opening stock</Button>

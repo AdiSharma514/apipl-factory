@@ -11,6 +11,8 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { materialOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { saveIndent } from "@/app/(app)/purchase/actions";
+import { WidthInput } from "@/components/ui/width-input";
+import { inchesToMm, mmToInches } from "@/lib/units";
 import { todayIst } from "@/lib/purchase/meta";
 
 type Opt = { value: string; label: string };
@@ -30,7 +32,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
     reason: s(initial?.header.reason), production_job_id: s(initial?.header.production_job_id),
   });
   const [lines, setLines] = useState<Line[]>(initial?.items.length ? initial.items.map((it) => ({
-    material_id: s(it.material_id), category_id: s(it.category_id), description: s(it.description), gsm: s(it.gsm), bf: s(it.bf), reel_width_mm: s(it.reel_width_mm),
+    material_id: s(it.material_id), category_id: s(it.category_id), description: s(it.description), gsm: s(it.gsm), bf: s(it.bf), reel_width_mm: mmToInches(it.reel_width_mm), // inches on screen, mm when saved
     quantity: s(it.quantity), unit_id: s(it.unit_id), preferred_supplier_id: s(it.preferred_supplier_id), remarks: s(it.remarks) })) : [blank()]);
   const [req] = useState(uid());
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
       if (!(Number(l.quantity) > 0)) { setError(`Line ${i + 1}: enter the quantity.`); return; }
     }
     start(async () => {
-      const r = await saveIndent(id ?? null, { ...h, client_request_id: id ? undefined : req }, items as unknown as Record<string, unknown>[]);
+      const r = await saveIndent(id ?? null, { ...h, client_request_id: id ? undefined : req }, items.map((l) => ({ ...l, reel_width_mm: l.reel_width_mm ? String(inchesToMm(l.reel_width_mm)) : "" })) as unknown as Record<string, unknown>[]);
       if (!r.ok) { setError(r.error); return; }
       toast.success("Indent saved");
       router.push(`/purchase/indents/${r.data}`);
@@ -79,7 +81,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
         <table className="data-table min-w-[1100px] text-sm">
           <thead><tr>
             <th className="w-8 px-2">#</th><th>Material (or category)</th><th>Description</th>
-            <th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-24">Width mm</th><th className="w-28">Quantity</th>
+            <th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th><th className="w-28">Quantity</th>
             <th className="w-28">Unit</th><th>Preferred supplier</th><th className="w-10" /></tr></thead>
           <tbody>
             {lines.map((l, i) => (
@@ -94,7 +96,7 @@ export function IndentForm({ id, initial, materials, categories, units, supplier
                 <td className="py-1.5 pr-2"><Input value={l.description} onChange={(e) => set(i, "description", e.target.value)} /></td>
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} /></td>
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} /></td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!isPaper(l)} value={l.reel_width_mm} onChange={(e) => set(i, "reel_width_mm", e.target.value)} /></td>
+                <td className="py-1.5 pr-2">{isPaper(l) ? <WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /> : <Input disabled value="" aria-label={`Width line ${i + 1}`} />}</td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} aria-label="Quantity" /></td>
                 <td className="py-1.5 pr-2"><NativeSelect value={l.unit_id} onChange={(e) => set(i, "unit_id", e.target.value)}><option value="">Default</option>{units.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</NativeSelect></td>
                 <td className="py-1.5 pr-2"><SearchSelect aria-label="Preferred supplier" value={l.preferred_supplier_id} onChange={(val) => set(i, "preferred_supplier_id", val)} allowClear placeholder="—" options={suppliers} /></td>

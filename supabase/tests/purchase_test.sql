@@ -230,7 +230,7 @@ select pt.check('net weight 600 per reel, line received 1,800 kg; GSM/BF from th
 select pt.check('nothing in stock before inspection', (select count(*) from public.material_lots where grn_id = pt.id('GRN1')) = 0);
 select pt.fails('same supplier invoice cannot be used twice', :SK::uuid, format($q$select public.save_grn(null, jsonb_build_object('po_id', %L, 'invoice_number', 'SPM/1001'), pt.grn_items('[{"gross_weight": 100}]', 1))$q$, pt.id('PO')), 'already recorded');
 select pt.ok('GRN received (reel IDs given)', :SK::uuid, format($q$select public.receive_grn(%L)$q$, pt.id('GRN1')));
-select pt.check('every reel has a unique Reel ID', (select count(distinct reel_code) = 3 and bool_and(reel_code like 'RL-%') from public.grn_reels where grn_id = pt.id('GRN1')));
+select pt.check('every reel has a unique Reel ID', (select count(distinct reel_code) = 3 and bool_and(reel_code like 'AP-%') from public.grn_reels where grn_id = pt.id('GRN1')));
 -- over-receipt
 insert into pt.ids values ('GRN2', null);
 select pt.ok('second GRN: 2 more reels (1,200 kg) on the same PO', :SK::uuid, format($q$update pt.ids set id = public.save_grn(null, jsonb_build_object('po_id', %L, 'invoice_number', 'SPM/1002'),

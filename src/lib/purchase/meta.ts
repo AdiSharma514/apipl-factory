@@ -1,3 +1,4 @@
+import { fmtWidth } from "@/lib/units";
 /** Labels and badge colours for purchase and inventory documents (shared by server pages and client views). */
 type V = "running" | "pending" | "breakdown" | "idle" | "maintenance" | "navy" | "purple" | "changeover" | "service" | "stopped" | "outline" | "default";
 export type StatusMeta = Record<string, { label: string; variant: V }>;
@@ -86,4 +87,4 @@ export const istDateTime = (v: unknown) => {
 export const todayIst = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 /** GSM / BF / width summary for a reel or paper line */
 export const paperSpec = (r: Record<string, unknown>, widthKey = "reel_size_mm") =>
-  [r.gsm && `${Number(r.gsm)} GSM`, r.bf && `${Number(r.bf)} BF`, r[widthKey] && `${Number(r[widthKey])} mm`].filter(Boolean).join(" · ");
+  [(r.paper_type ?? r.paper_kind) as string, r.gsm && `${Number(r.gsm)} GSM`, r.bf && `${Number(r.bf)} BF`, r[widthKey] && fmtWidth(r[widthKey])].filter(Boolean).join(" · ");

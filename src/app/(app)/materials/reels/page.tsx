@@ -15,7 +15,7 @@ export default async function ReelsPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-[1700px]">
       <PageHeader eyebrow="Inventory" title="Paper reel stock register"
         description="Every kraft reel is tracked on its own: original weight, current weight, where it is and what happened to it." />
-      <ReelsView rows={data ?? []} initialMaterial={sp.material ?? ""} canHold={ctx.can("materials.manage") || ctx.can("grn.manage")} canApprove={ctx.can("materials.approve")} />
+      <ReelsView rows={data ?? []} initialMaterial={sp.material ?? ""} initial={{ kind: sp.kind, gsm: sp.gsm, bf: sp.bf }} canHold={ctx.can("materials.manage") || ctx.can("grn.manage")} canApprove={ctx.can("materials.approve")} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fmtWidth } from "@/lib/units";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -42,7 +43,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
           <tbody>{ln.map((l) => (
             <tr key={l.id} className="border-b last:border-0"><td className="py-1.5 text-xs text-muted-foreground">{l.line_no}</td>
               <td className="font-medium"><Link className="text-primary hover:underline" href={`/materials/reels/${l.lot_id}`}>{l.lot_number}</Link></td>
-              <td className="text-xs">{l.material_name}{l.gsm ? ` · ${Number(l.gsm)} GSM` : ""}{l.reel_size_mm ? ` · ${Number(l.reel_size_mm)} mm` : ""}</td>
+              <td className="text-xs">{l.material_name}{l.gsm ? ` · ${Number(l.gsm)} GSM` : ""}{l.reel_size_mm ? ` · ${fmtWidth(l.reel_size_mm)}` : ""}</td>
               <td className="text-xs">{l.layer_position ? layerNames[l.layer_position] : ""}</td><td className="text-right tabular-nums">{qty(l.quantity, l.unit_code)}</td>
               <td className="text-right tabular-nums">{qty(l.consumed_qty)}</td><td className="text-right tabular-nums">{qty(l.wastage_qty)}</td><td className="text-right tabular-nums">{qty(l.damaged_qty)}</td>
               <td className="text-right tabular-nums">{qty(l.returned_qty)}</td><td className="text-right font-medium tabular-nums">{qty(l.open_qty)}</td></tr>))}</tbody></table></div>

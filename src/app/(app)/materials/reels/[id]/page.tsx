@@ -9,7 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { layerNames } from "@/lib/analytics/meta";
 import { inr, istDate, istDateTime, qty, reelStatus } from "@/lib/purchase/meta";
-import { requestStockAdjustment } from "../../../purchase/actions";
+import { correctReelNumber, requestStockAdjustment } from "../../../purchase/actions";
+import { fmtWidth, paperKindName } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Reel / lot" };
 
@@ -28,11 +29,14 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="mx-auto max-w-[1500px] space-y-4">
       <PageHeader eyebrow={r.is_paper ? "Paper reel" : "Material lot"} title={r.lot_number}
-        actions={ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent
+        actions={<>{ctx.isSuperAdmin && r.is_paper && <FormButton label="Correct reel number" variant="ghost" action={correctReelNumber} extra={{ lot_id: r.id }}
+          description={`Use only when ${r.lot_number} was entered wrongly. The GRN and history follow the corrected number; the change is logged with your reason.`} success="Reel number corrected"
+          fields={[{ name: "new_number", label: "Correct AP number", type: "text", required: true, help: "e.g. AP-33519 or 33519" }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />}
+        {ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent
           description={`Stock now ${qty(r.stock_balance, r.unit_code)}. The adjustment is posted only after approval.`} success="Adjustment sent for approval"
-          fields={[{ name: "quantity", label: "Adjustment (+ found / − short)", type: "number", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />} />
+          fields={[{ name: "quantity", label: "Adjustment (+ found / − short)", type: "number", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />}</>} />
       <Panel title={r.material_name} actions={<StatusPill meta={reelStatus} status={r.status} />}>
-        <Facts items={[["Mill reel no", r.supplier_reel_number], ["GSM", r.gsm ? Number(r.gsm) : null], ["BF", r.bf ? Number(r.bf) : null], ["Width", r.reel_size_mm ? `${Number(r.reel_size_mm)} mm` : null],
+        <Facts items={[["Paper type", r.paper_type ? `${paperKindName(r.paper_type)} (${r.paper_type})` : null], ["Mill reel no", r.supplier_reel_number], ["GSM", r.gsm ? Number(r.gsm) : null], ["BF", r.bf ? Number(r.bf) : null], ["Width", r.reel_size_mm ? fmtWidth(r.reel_size_mm) : null],
           ["Layer", r.paper_layer], ["Batch", r.batch_number], ...attrs.map(([k, v]) => [k.replace(/_/g, " "), String(v)] as [string, string]),
           ["Supplier", r.supplier_name], ["GRN", r.grn_id ? <Link key="g" className="text-primary hover:underline" href={`/purchase/grn/${r.grn_id}`}>{r.grn_number}</Link> : r.remarks],
           ["Invoice", r.invoice_number], ["Received", istDate(r.received_date)], ["Age", `${r.age_days} days`], ["Location", r.location_name],

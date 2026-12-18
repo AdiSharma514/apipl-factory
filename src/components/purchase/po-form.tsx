@@ -11,6 +11,8 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { materialOption } from "@/lib/pick-options";
 import { Textarea } from "@/components/ui/textarea";
 import { savePurchaseOrder } from "@/app/(app)/purchase/actions";
+import { WidthInput } from "@/components/ui/width-input";
+import { inchesToMm, mmToInches } from "@/lib/units";
 import { inr, todayIst } from "@/lib/purchase/meta";
 import type { MaterialOpt } from "./indent-form";
 
@@ -30,7 +32,8 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
     supplier_id: "", po_date: todayIst(), delivery_location: "Factory — raw material store", expected_delivery_date: "", payment_terms: "", freight_charges: "0", other_charges: "0", remarks: "",
     ...header,
   });
-  const [lines, setLines] = useState<PoLine[]>(initialLines.length ? initialLines : [blank()]);
+  // on screen the width is in inches; it is saved in mm
+  const [lines, setLines] = useState<PoLine[]>(initialLines.length ? initialLines.map((l) => ({ ...l, reel_width_mm: mmToInches(l.reel_width_mm) })) : [blank()]);
   const [reason, setReason] = useState("");
   const [req] = useState(uid());
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,7 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
     const n = { ...l, [k]: v };
     if (k === "material_id") {
       const m = materials.find((x) => x.id === v);
-      if (m) Object.assign(n, { description: m.name, gsm: String(m.gsm ?? ""), bf: String(m.bf ?? ""), reel_width_mm: String(m.reel_size_mm ?? ""), gst_pct: m.is_paper ? "12" : n.gst_pct });
+      if (m) Object.assign(n, { description: m.name, gsm: String(m.gsm ?? ""), bf: String(m.bf ?? ""), reel_width_mm: mmToInches(m.reel_size_mm), gst_pct: m.is_paper ? "12" : n.gst_pct });
     }
     return n;
   }));
@@ -70,7 +73,7 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
     if (revision && reason.trim().length < 3) { setError("Give the reason for revising this approved purchase order."); return; }
     start(async () => {
       const r = await savePurchaseOrder(id ?? null, { ...h, client_request_id: id ? undefined : req },
-        items.map(({ indent_label: _l, received: _r, ...rest }) => rest as unknown as Record<string, unknown>), revision ? reason : undefined);
+        items.map(({ indent_label: _l, received: _r, ...rest }) => ({ ...rest, reel_width_mm: rest.reel_width_mm ? String(inchesToMm(rest.reel_width_mm)) : "" }) as unknown as Record<string, unknown>), revision ? reason : undefined);
       if (!r.ok) { setError(r.error); return; }
       toast.success(revision ? "PO revised — sent for approval again" : "Purchase order saved");
       router.push(`/purchase/orders/${r.data}`);
@@ -94,7 +97,7 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="data-table min-w-[1250px] text-sm">
           <thead><tr>
-            <th className="w-8 px-2">#</th><th>Material</th><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-24">Width mm</th>
+            <th className="w-8 px-2">#</th><th>Material</th><th className="w-20">GSM</th><th className="w-20">BF</th><th className="w-36">Width (inches)</th>
             <th className="w-28">Quantity</th><th className="w-28">Rate ₹</th><th className="w-20">Disc %</th><th className="w-20">GST %</th>
             <th className="w-28 text-right">Taxable</th><th className="w-28 text-right">Total</th><th className="w-10" /></tr></thead>
           <tbody>
@@ -108,7 +111,7 @@ export function PoForm({ id, revision, header, lines: initialLines, materials, s
                 </td>
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.gsm} onChange={(e) => set(i, "gsm", e.target.value)} /></td>
                 <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.bf} onChange={(e) => set(i, "bf", e.target.value)} /></td>
-                <td className="py-1.5 pr-2"><Input type="number" disabled={!paper(l)} value={l.reel_width_mm} onChange={(e) => set(i, "reel_width_mm", e.target.value)} /></td>
+                <td className="py-1.5 pr-2">{paper(l) ? <WidthInput value={l.reel_width_mm} onChange={(v) => set(i, "reel_width_mm", v)} aria-label={`Width inches line ${i + 1}`} /> : <Input disabled value="" aria-label={`Width line ${i + 1}`} />}</td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} aria-label="Quantity" /></td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} step="0.01" value={l.rate} onChange={(e) => set(i, "rate", e.target.value)} aria-label="Rate" /></td>
                 <td className="py-1.5 pr-2"><Input type="number" min={0} max={100} value={l.discount_pct} onChange={(e) => set(i, "discount_pct", e.target.value)} /></td>

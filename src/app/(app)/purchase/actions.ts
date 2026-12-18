@@ -66,6 +66,10 @@ export async function confirmIssueReceipt(id: string, receivedBy?: string) {
   return rpc("confirm_issue_receipt", { p_issue_id: id, p_received_by_name: receivedBy || null }, M);
 }
 export async function recordMaterialReturn(v: Record<string, unknown>) { return rpc<string>("record_material_return", { p: v }, M); }
+export async function correctReelNumber(v: Record<string, unknown>) {
+  return rpc("correct_reel_number", { p_lot_id: v.lot_id, p_new_number: v.new_number, p_reason: v.reason }, M);
+}
+export async function importOpeningReels(p: Record<string, unknown>) { return rpc<Record<string, unknown>>("import_opening_reels", { p }, M); }
 export async function requestStockAdjustment(v: Record<string, unknown>) { return rpc<string>("request_stock_adjustment", { p: clean(v) }, M); }
 export async function decideStockAdjustment(id: string, approve: boolean, remarks?: string) {
   return rpc("decide_stock_adjustment", { p_id: id, p_approve: approve, p_remarks: remarks || null }, M);
