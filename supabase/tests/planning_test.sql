@@ -83,11 +83,11 @@ join public.roles r on r.code = v.code where p.id = v.uid;
 \set PROD '''00000000-0000-0000-0000-0000000000a4'''
 \set DISP '''00000000-0000-0000-0000-0000000000a5'''
 
-insert into public.customers (customer_code, customer_name) values ('T-SOLAR', 'Test Solar Pvt Ltd'), ('T-FOOD', 'Test Foods');
+insert into public.customers (customer_code, customer_name, shipping_address) values ('T-SOLAR', 'Test Solar Pvt Ltd', 'Jaipur'), ('T-FOOD', 'Test Foods', 'Delhi');
 insert into public.products (product_code, product_name, customer_id, length, width, height, ply, gsm_config, bf_config, product_type, unit_id)
 select 'T-BOX5', 'Test 5 Ply Solar Module Box', c.id, 1200, 800, 400, 5, '180/120/150/120/180', '20/18/18/18/20', 'box', u.id
 from public.customers c, public.units u where c.customer_code = 'T-SOLAR' and u.code = 'NOS';
-insert into public.products (product_code, product_name, ply, product_type) values ('T-SHEET3', 'Test 3 Ply Sheet', 3, 'sheet');
+insert into public.products (product_code, product_name, ply, product_type, length, width) values ('T-SHEET3', 'Test 3 Ply Sheet', 3, 'sheet', 1000, 800);
 insert into public.machines (plant_id, machine_code, machine_name, is_active)
 select id, 'T-DEAD', 'Inactive Machine', false from public.plants where code = 'P01';
 
@@ -116,8 +116,8 @@ select pt.ok('planner creates draft order with 2 items', :PLAN::uuid, format($q$
   select public.save_sales_order(null,
     jsonb_build_object('customer_id', %L, 'customer_po_number', 'PO-2026-105', 'po_date', '2026-12-01', 'delivery_date', '2026-12-31'),
     jsonb_build_array(
-      jsonb_build_object('product_id', %L, 'ordered_quantity', 5000),
-      jsonb_build_object('product_id', %L, 'ordered_quantity', 1000, 'gsm_config', '150/120/150')))
+      jsonb_build_object('product_id', %L, 'ordered_quantity', 5000, 'rate', 12.5),
+      jsonb_build_object('product_id', %L, 'ordered_quantity', 1000, 'rate', 30, 'gsm_config', '150/120/150')))
 $q$, (select cust from ids), (select prod from ids), (select sheet from ids)));
 
 create temp table o as select id, order_number from public.sales_orders where customer_po_number = 'PO-2026-105';
@@ -168,7 +168,10 @@ select pt.fails('direct insert into production_jobs blocked', :MGR::uuid, format
   insert into public.production_jobs (order_item_id, specification, planned_quantity) values (%L, '{}', 1)$q$, (select id from item)), 'permission denied');
 
 -- Snapshot independence
+-- (Phase 7: product size/GSM changes come from a new specification revision; simulate the activation's product update)
+select set_config('app.spec_status_change', 'on', false);
 update public.products set gsm_config = '200/150/150/150/200' where product_code = 'T-BOX5';
+select set_config('app.spec_status_change', '', false);
 select pt.check('job spec unchanged after product master edit',
   (select specification->>'gsm_config' = '180/120/150/120/180' from public.production_jobs where job_number = (select job_number from jobs limit 1)));
 
