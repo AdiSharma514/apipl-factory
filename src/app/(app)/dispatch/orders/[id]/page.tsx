@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { DispatchDocRow, DispatchItemRow, DispatchOrderRow, PlanItemRow, DocType } from "@/lib/fg/types";
 import { DispatchOrderDetail, type StockCheckRow, type LogRow } from "./order-detail";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Dispatch order" };
 
@@ -15,16 +16,16 @@ export default async function DispatchOrderPage({ params }: { params: Promise<{ 
   const { data: order } = await supabase.from("v_dispatch_orders").select("*").eq("id", id).maybeSingle();
   if (!order) notFound();
   const [itemsRes, checkRes, docsRes, logsRes, plansRes, settingRes] = await Promise.all([
-    supabase.from("v_dispatch_items").select("*").eq("dispatch_order_id", id).order("line_no"),
+    allRows(supabase.from("v_dispatch_items").select("*").eq("dispatch_order_id", id).order("line_no").order("id")),
     supabase.rpc("dispatch_stock_check", { p_dispatch_order_id: id }),
-    supabase.from("dispatch_documents").select("*").eq("dispatch_order_id", id).order("uploaded_at"),
-    supabase.from("dispatch_status_logs").select("*").eq("entity_type", "dispatch_order").eq("entity_id", id).order("changed_at", { ascending: false }),
-    supabase.from("v_loading_plan_items").select("*").eq("dispatch_order_id", id),
+    allRows(supabase.from("dispatch_documents").select("*").eq("dispatch_order_id", id).order("uploaded_at").order("id")),
+    allRows(supabase.from("dispatch_status_logs").select("*").eq("entity_type", "dispatch_order").eq("entity_id", id).order("changed_at", { ascending: false }).order("id")),
+    allRows(supabase.from("v_loading_plan_items").select("*").eq("dispatch_order_id", id).order("id")),
     supabase.from("application_settings").select("value").eq("key", "dispatch.required_documents").is("plant_id", null).maybeSingle(),
   ]);
   const plans = (plansRes.data ?? []) as PlanItemRow[];
   const sessionIds = [...new Set(plans.map((p) => p.loading_session_id))];
-  const sessionsRes = sessionIds.length ? await supabase.from("v_loading_sessions").select("*").in("id", sessionIds) : { data: [] };
+  const sessionsRes = sessionIds.length ? await allRows(supabase.from("v_loading_sessions").select("*").in("id", sessionIds).order("id")) : { data: [] };
   return (
     <DispatchOrderDetail
       order={order as DispatchOrderRow} items={(itemsRes.data ?? []) as DispatchItemRow[]} check={(checkRes.data ?? []) as StockCheckRow[]}

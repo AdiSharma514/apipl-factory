@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, todayIst } from "@/lib/planning/time";
 import type { DispatchOrderRow, LoadingSessionRow } from "@/lib/fg/types";
 import { DispatchCalendar, type CalView } from "./calendar";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Dispatch Planning" };
 
@@ -28,8 +29,8 @@ export default async function DispatchPlanningPage({ searchParams }: { searchPar
   const { from, to } = range(view, date);
   const supabase = await createClient();
   const [ordersRes, sessRes, logsRes] = await Promise.all([
-    supabase.from("v_dispatch_orders").select("*").gte("planned_dispatch_date", from).lte("planned_dispatch_date", to).neq("status", "cancelled").order("planned_dispatch_date"),
-    supabase.from("v_loading_sessions").select("*").gte("loading_date", from).lte("loading_date", to).neq("status", "cancelled"),
+    allRows(supabase.from("v_dispatch_orders").select("*").gte("planned_dispatch_date", from).lte("planned_dispatch_date", to).neq("status", "cancelled").order("planned_dispatch_date").order("id")),
+    allRows(supabase.from("v_loading_sessions").select("*").gte("loading_date", from).lte("loading_date", to).neq("status", "cancelled").order("id")),
     supabase.from("dispatch_status_logs").select("id, entity_id, from_status, to_status, reason, changed_by_name, changed_at").eq("action", "rescheduled").order("changed_at", { ascending: false }).limit(100),
   ]);
   return (

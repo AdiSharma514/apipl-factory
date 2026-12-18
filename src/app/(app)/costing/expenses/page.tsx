@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { loadFilterOptions } from "@/lib/analytics/queries";
 import { ExpensesView } from "./expenses-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Expenses" };
 
@@ -13,7 +14,7 @@ export default async function ExpensesPage() {
   const ctx = await requireAny(["costing.view"]);
   const supabase = await createClient();
   const [expenses, heads, processes, options] = await Promise.all([
-    supabase.from("v_expense_entries").select("*").order("created_at", { ascending: false }).limit(2000),
+    allRows(supabase.from("v_expense_entries").select("*").order("created_at", { ascending: false }).order("id"), 2000),
     supabase.from("cost_heads").select("id, code, name, method").eq("is_active", true).order("sort_order"),
     supabase.from("processes").select("id, process_name").eq("is_active", true).order("sequence_no"),
     loadFilterOptions(supabase, ["machines", "jobs"]),

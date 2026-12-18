@@ -5,6 +5,7 @@ import { IndentForm } from "@/components/purchase/indent-form";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { purchaseOptions } from "@/lib/purchase/options";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Edit indent" };
 
@@ -14,7 +15,7 @@ export default async function EditIndentPage({ params }: { params: Promise<{ id:
   const supabase = await createClient();
   const [{ data: d }, { data: items }, o] = await Promise.all([
     supabase.from("purchase_indents").select("*").eq("id", id).maybeSingle(),
-    supabase.from("purchase_indent_items").select("*").eq("indent_id", id).order("line_no"),
+    allRows(supabase.from("purchase_indent_items").select("*").eq("indent_id", id).order("line_no").order("id")),
     purchaseOptions(supabase),
   ]);
   if (!d) notFound();

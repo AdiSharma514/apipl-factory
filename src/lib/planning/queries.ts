@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MachineOption, OperatorOption } from "./types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export type MachineWithCapacity = MachineOption & { capacity: number | null; capacity_basis: string | null; department: string | null };
 
@@ -20,14 +21,14 @@ export async function loadOperators(supabase: SupabaseClient): Promise<OperatorO
 
 /** Operations that can still be put on a machine (active route step, no active assignment, job not closed). */
 export async function loadUnscheduledOperations(supabase: SupabaseClient) {
-  const { data } = await supabase
+  const { data } = await allRows(supabase
     .from("v_job_operations")
     .select("id, production_job_id, job_number, job_status, operation_sequence, process_id, process_name, planned_quantity, is_mandatory")
     .is("assignment_id", null)
     .in("status", ["pending", "ready"])
     .in("job_status", ["draft", "ready_for_planning", "planned"])
     .order("job_number")
-    .order("operation_sequence");
+    .order("operation_sequence").order("id"));
   return (data ?? []).map((o) => ({
     id: o.id as string,
     production_job_id: o.production_job_id as string,

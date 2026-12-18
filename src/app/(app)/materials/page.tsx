@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { inr, qty } from "@/lib/purchase/meta";
 import { StockView } from "./stock-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Raw material stock" };
 
@@ -16,8 +17,8 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
   const tab = ["stock", "consumables"].includes(sp.tab ?? "") ? sp.tab! : "stock";
   const supabase = await createClient();
   const [materials, lots, dash] = await Promise.all([
-    supabase.from("v_materials").select("*").order("category_name").order("material_code"),
-    tab === "consumables" ? supabase.from("v_material_lots").select("*").eq("is_paper", false).gt("remaining", 0).order("received_date").limit(3000) : Promise.resolve({ data: [] }),
+    allRows(supabase.from("v_materials").select("*").order("category_name").order("material_code").order("id")),
+    tab === "consumables" ? allRows(supabase.from("v_material_lots").select("*").eq("is_paper", false).gt("remaining", 0).order("received_date").order("id"), 3000) : Promise.resolve({ data: [] }),
     supabase.rpc("inventory_dashboard"),
   ]);
   const d = (dash.data ?? {}) as Record<string, number | null>;

@@ -4,6 +4,7 @@ import { PoForm, type PoLine } from "@/components/purchase/po-form";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { purchaseOptions } from "@/lib/purchase/options";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "New purchase order" };
 
@@ -13,7 +14,7 @@ export default async function NewPoPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   const [o, items, { data: st }] = await Promise.all([
     purchaseOptions(supabase),
-    sp.indent ? supabase.from("v_indent_items").select("*").eq("indent_id", sp.indent).in("indent_status", ["approved", "converted"]).gt("pending_qty", 0).order("line_no")
+    sp.indent ? allRows(supabase.from("v_indent_items").select("*").eq("indent_id", sp.indent).in("indent_status", ["approved", "converted"]).gt("pending_qty", 0).order("line_no").order("id"))
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     supabase.rpc("purchase_settings"),
   ]);

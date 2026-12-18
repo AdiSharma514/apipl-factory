@@ -16,6 +16,7 @@ import type { DispatchOrderRow, LoadingSessionRow } from "@/lib/fg/types";
 import { qty } from "@/lib/production/meta";
 import { fmtIst } from "@/lib/planning/time";
 import { timeAgo } from "@/lib/utils";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Dispatch" };
 
@@ -25,7 +26,7 @@ export default async function DispatchDashboard() {
   await supabase.rpc("raise_dispatch_alerts");
   const [kpis, activeRes, pendingRes, recentRes] = await Promise.all([
     loadDispatchKpis(supabase),
-    supabase.from("v_loading_sessions").select("*").in("status", ["pending", "in_progress", "completed"]).order("created_at"),
+    allRows(supabase.from("v_loading_sessions").select("*").in("status", ["pending", "in_progress", "completed"]).order("created_at").order("id")),
     supabase.from("v_dispatch_orders").select("*").in("status", ["draft", "approved"]).order("planned_dispatch_date").limit(50),
     supabase.from("v_loading_sessions").select("*").eq("status", "dispatched").order("dispatched_at", { ascending: false }).limit(12),
   ]);

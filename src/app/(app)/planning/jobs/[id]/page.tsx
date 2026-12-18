@@ -15,6 +15,7 @@ import type { ChangeLogRow, JobOperationRow, JobRow } from "@/lib/planning/types
 import { formatDate, formatNumber } from "@/lib/utils";
 import { JobActions } from "./job-actions";
 import { JobOperations } from "./job-operations";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Job Details" };
 
@@ -33,7 +34,7 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
   const supabase = await createClient();
   const [{ data: job }, { data: ops }, { data: files }, { data: history }, machines, operators] = await Promise.all([
     supabase.from("v_production_jobs").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_job_operations").select("*").eq("production_job_id", id).order("operation_sequence"),
+    allRows(supabase.from("v_job_operations").select("*").eq("production_job_id", id).order("operation_sequence").order("id")),
     supabase.from("document_attachments").select("*").eq("entity_type", "production_job").eq("entity_id", id).order("created_at", { ascending: false }),
     supabase.from("planning_change_logs").select("*").eq("production_job_id", id).order("changed_at", { ascending: false }).limit(300),
     loadMachines(supabase),

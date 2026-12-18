@@ -7,13 +7,14 @@ import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { SalesOrderRow } from "@/lib/planning/types";
 import { OrdersView } from "./orders-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Customer Orders" };
 
 export default async function OrdersPage() {
   const ctx = await requirePermission("orders.view");
   const supabase = await createClient();
-  const { data, error } = await supabase.from("v_sales_orders").select("*").order("created_at", { ascending: false }).limit(2000);
+  const { data, error } = await allRows(supabase.from("v_sales_orders").select("*").order("created_at", { ascending: false }).order("id"), 2000);
 
   return (
     <div className="mx-auto max-w-7xl">

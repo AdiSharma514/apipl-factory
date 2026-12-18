@@ -4,6 +4,7 @@ import type { AFilters, FilterKey } from "@/lib/analytics/filters";
 import { layerNames } from "@/lib/analytics/meta";
 import { fmtWidth, kindOrder } from "@/lib/units";
 import type { MgmtCol, MgmtReport } from "@/lib/analytics/reports";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /** Phase 6: purchase and raw material inventory reports (same views and permissions as the screens). */
 const STOCK = ["materials.view", "materials.manage", "analytics.materials"];
@@ -44,9 +45,9 @@ function lotFilter(f: AFilters) {
     && (!v(f, "category") || l.category === v(f, "category") || l.category_id === v(f, "category"));
 }
 async function lots(supabase: SupabaseClient, f: AFilters, paper?: boolean) {
-  let q = supabase.from("v_material_lots").select("*").gt("remaining", 0).order("received_date").limit(10000);
+  let q = supabase.from("v_material_lots").select("*").gt("remaining", 0).order("received_date").order("id");
   if (paper !== undefined) q = q.eq("is_paper", paper);
-  const { data } = await q;
+  const { data } = await allRows(q, 10000);
   return (data ?? []).filter(lotFilter(f)) as Record<string, unknown>[];
 }
 type GroupKey = { k: string; label: string; sort: number[] };
@@ -85,7 +86,7 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
   const title = meta.label;
   switch (id) {
     case "rm_current_stock": case "inventory_valuation": {
-      const { data } = await supabase.from("v_materials").select("*").order("category_name").order("material_name");
+      const { data } = await allRows(supabase.from("v_materials").select("*").order("category_name").order("material_name").order("id"));
       let mats = (data ?? []) as Record<string, unknown>[];
       if (v(f, "material")) mats = mats.filter((m) => m.id === v(f, "material"));
       if (v(f, "category")) mats = mats.filter((m) => m.category === v(f, "category") || m.category_id === v(f, "category"));
@@ -159,10 +160,10 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
           { key: "stock", label: "Stock", type: "number" }, ...(hasVal ? [{ key: "value", label: "Value", type: "inr" as const }] : [])] };
     }
     case "supplier_purchase": {
-      let q = supabase.from("v_grn_items").select("*").gte("grn_date", f.from).lte("grn_date", f.to).in("grn_status", ["accepted", "partially_accepted", "rejected"]).limit(20000);
+      let q = supabase.from("v_grn_items").select("*").gte("grn_date", f.from).lte("grn_date", f.to).in("grn_status", ["accepted", "partially_accepted", "rejected"]).order("id");
       if (v(f, "material")) q = q.eq("material_id", v(f, "material")!);
       if (v(f, "supplier")) q = q.eq("supplier_id", v(f, "supplier")!);
-      const [{ data: items }, { data: sups }, { data: pis }] = await Promise.all([q, supabase.from("v_suppliers").select("*"), supabase.from("purchase_order_items").select("id, gst_pct")]);
+      const [{ data: items }, { data: sups }, { data: pis }] = await Promise.all([allRows(q, 20000), allRows(supabase.from("v_suppliers").select("*").order("id")), allRows(supabase.from("purchase_order_items").select("id, gst_pct").order("id"))]);
       const gst = new Map((pis ?? []).map((p) => [p.id as string, n(p.gst_pct)]));
       const m = new Map<string, { supplier_id: string; grnSet: Set<string>; accepted: number; rejected: number; taxable: number; gst: number; total: number }>();
       for (const it of (items ?? []) as Record<string, unknown>[]) {
@@ -186,7 +187,7 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
       let q = supabase.from("v_po_items").select("*").in("po_status", ["approved", "partially_received", "pending_approval"]).gt("pending_qty", 0);
       if (v(f, "supplier")) q = q.eq("supplier_id", v(f, "supplier")!);
       if (v(f, "material")) q = q.eq("material_id", v(f, "material")!);
-      const [{ data }, { data: pos }] = await Promise.all([q, supabase.from("v_purchase_orders").select("id, po_date, supplier_name")]);
+      const [{ data }, { data: pos }] = await Promise.all([allRows(q.order("id")), allRows(supabase.from("v_purchase_orders").select("id, po_date, supplier_name").order("id"))]);
       const pm = new Map((pos ?? []).map((p) => [p.id as string, p]));
       const today = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())).getTime();
       const rows: Row[] = ((data ?? []) as Record<string, unknown>[]).map((i) => { const p = pm.get(String(i.po_id)); const exp = i.expected_delivery_date ? new Date(String(i.expected_delivery_date)).getTime() : null;
@@ -203,8 +204,8 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
     }
     case "grn_register": {
       const [{ data: grns }, { data: items }] = await Promise.all([
-        supabase.from("v_goods_receipts").select("*").gte("grn_date", f.from).lte("grn_date", f.to).neq("status", "cancelled"),
-        supabase.from("v_grn_items").select("*").gte("grn_date", f.from).lte("grn_date", f.to).neq("grn_status", "cancelled").limit(20000),
+        allRows(supabase.from("v_goods_receipts").select("*").gte("grn_date", f.from).lte("grn_date", f.to).neq("status", "cancelled").order("id")),
+        allRows(supabase.from("v_grn_items").select("*").gte("grn_date", f.from).lte("grn_date", f.to).neq("grn_status", "cancelled").order("id"), 20000),
       ]);
       const gm = new Map(((grns ?? []) as Record<string, unknown>[]).filter((g) => !v(f, "supplier") || g.supplier_id === v(f, "supplier")).map((g) => [String(g.id), g]));
       const rows: Row[] = ((items ?? []) as Record<string, unknown>[]).filter((i) => gm.has(String(i.grn_id)) && (!v(f, "material") || i.material_id === v(f, "material"))).map((i) => {
@@ -222,9 +223,9 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
     }
     case "issue_register": {
       const [{ data: lines }, { data: issues }, ls] = await Promise.all([
-        supabase.from("v_material_issue_items").select("*").gte("issue_date", fromTs(f.from)).lte("issue_date", toTs(f.to)).order("issue_date").limit(20000),
-        supabase.from("v_material_issues").select("id, job_number, customer_name, process_name, operation_sequence, machine_name, issued_by_name, received_by_name, received_confirmed_at").gte("issue_date", fromTs(f.from)).lte("issue_date", toTs(f.to)),
-        supabase.from("v_material_lots").select("id, supplier_id, category, category_id, material_id, category_name").limit(20000),
+        allRows(supabase.from("v_material_issue_items").select("*").gte("issue_date", fromTs(f.from)).lte("issue_date", toTs(f.to)).order("issue_date").order("id"), 20000),
+        allRows(supabase.from("v_material_issues").select("id, job_number, customer_name, process_name, operation_sequence, machine_name, issued_by_name, received_by_name, received_confirmed_at").gte("issue_date", fromTs(f.from)).lte("issue_date", toTs(f.to)).order("id")),
+        allRows(supabase.from("v_material_lots").select("id, supplier_id, category, category_id, material_id, category_name").order("id"), 20000),
       ]);
       const im = new Map(((issues ?? []) as Record<string, unknown>[]).map((i) => [String(i.id), i]));
       const lm = new Map(((ls.data ?? []) as Record<string, unknown>[]).map((l) => [String(l.id), l]));
@@ -243,8 +244,8 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
     case "return_register": case "rm_consumption": case "rm_wastage": {
       const types = id === "return_register" ? ["return", "consumption", "wastage"] : id === "rm_consumption" ? ["consumption"] : ["wastage"];
       const [{ data: led }, ls, mres] = await Promise.all([
-        supabase.from("v_material_ledger").select("*").in("txn_type", types).eq("bucket", "floor").gte("txn_date", fromTs(f.from)).lte("txn_date", toTs(f.to)).order("txn_date").limit(20000),
-        supabase.from("v_material_lots").select("id, supplier_id, category, category_id, material_id, category_name").limit(20000),
+        allRows(supabase.from("v_material_ledger").select("*").in("txn_type", types).eq("bucket", "floor").gte("txn_date", fromTs(f.from)).lte("txn_date", toTs(f.to)).order("txn_date").order("id"), 20000),
+        allRows(supabase.from("v_material_lots").select("id, supplier_id, category, category_id, material_id, category_name").order("id"), 20000),
         supabase.from("machines").select("machine_code, machine_name"),
       ]);
       const names = new Map(((mres.data ?? []) as { machine_code: string; machine_name: string }[]).map((m) => [m.machine_code, m.machine_name]));
@@ -293,7 +294,7 @@ export async function buildPurchaseReport(supabase: SupabaseClient, id: string, 
       }
       const issueNos = new Map<string, string>();
       const ids = [...new Set(t.map((x) => String(x.issue_id ?? "")).filter(Boolean))];
-      if (ids.length) { const { data } = await supabase.from("material_issues").select("id, issue_number").in("id", ids.slice(0, 1000)); for (const i of data ?? []) issueNos.set(String(i.id), String(i.issue_number)); }
+      if (ids.length) { const { data } = await allRows(supabase.from("material_issues").select("id, issue_number").in("id", ids.slice(0, 1000)).order("id")); for (const i of data ?? []) issueNos.set(String(i.id), String(i.issue_number)); }
       const rows = [...m.values()].map((r) => ({ ...r, issue: r.href ? issueNos.get(String(r.href).split("/").pop()!) ?? "" : "" }));
       return { id, title, rows, totals: totals(rows, "Total", "number", ["consumed", "wastage", "damaged", "returned"]),
         columns: [{ key: "number", label: "Document", type: "text" }, { key: "at", label: "Date / time", type: "datetime" }, { key: "issue", label: "Original issue", type: "text", link: "href" },

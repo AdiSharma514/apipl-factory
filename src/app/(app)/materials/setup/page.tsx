@@ -4,6 +4,7 @@ import { LinkTabs } from "@/components/analytics/ui";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { SetupView } from "./setup-view";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Material setup" };
 
@@ -13,11 +14,11 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const tab = ["materials", "categories", "locations"].includes(sp.tab ?? "") ? sp.tab! : "materials";
   const supabase = await createClient();
   const [mats, cats, locs, units, sups, next] = await Promise.all([
-    supabase.from("v_materials").select("*").order("category_name").order("material_code"),
+    allRows(supabase.from("v_materials").select("*").order("category_name").order("material_code").order("id")),
     supabase.from("material_categories").select("*").order("sort_order"),
     supabase.from("rm_storage_locations").select("*").order("location_code"),
     supabase.from("units").select("id, code, name").eq("is_active", true).order("code"),
-    supabase.from("suppliers").select("id, supplier_name").eq("is_active", true).order("supplier_name"),
+    allRows(supabase.from("suppliers").select("id, supplier_name").eq("is_active", true).order("supplier_name").order("id")),
     supabase.rpc("next_reel_number_preview"),
   ]);
   return (

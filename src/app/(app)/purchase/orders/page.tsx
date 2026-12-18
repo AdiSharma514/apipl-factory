@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/purchase/status-pill";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { inr, istDate, poStatus, qty } from "@/lib/purchase/meta";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Purchase orders" };
 const tabs = [{ id: "open", label: "Open" }, { id: "approval", label: "Pending approval" }, { id: "receiving", label: "To receive" }, { id: "all", label: "All" }];
@@ -24,7 +25,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (sp.supplier) q = q.eq("supplier_id", sp.supplier);
   const [{ data }, { data: open }, { data: indents }] = await Promise.all([
     q,
-    supabase.from("v_purchase_orders").select("status, grand_total, is_overdue").in("status", ["pending_approval", "approved", "partially_received"]),
+    allRows(supabase.from("v_purchase_orders").select("status, grand_total, is_overdue").in("status", ["pending_approval", "approved", "partially_received"]).order("id")),
     supabase.from("purchase_indents").select("id").eq("status", "approved"),
   ]);
   const o = open ?? [];

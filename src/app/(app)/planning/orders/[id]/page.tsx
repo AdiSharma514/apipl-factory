@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ChangeLogRow, JobRow, OrderItemRow, SalesOrderRow } from "@/lib/planning/types";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/utils";
 import { OrderActions } from "./order-actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Order Details" };
 
@@ -33,8 +34,8 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const [{ data: order }, { data: items }, { data: jobs }, { data: files }, { data: history }] = await Promise.all([
     supabase.from("v_sales_orders").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_order_items").select("*").eq("sales_order_id", id).order("line_no"),
-    supabase.from("v_production_jobs").select("*").eq("sales_order_id", id).order("job_number"),
+    allRows(supabase.from("v_order_items").select("*").eq("sales_order_id", id).order("line_no").order("id")),
+    allRows(supabase.from("v_production_jobs").select("*").eq("sales_order_id", id).order("job_number").order("id")),
     supabase.from("document_attachments").select("*").eq("entity_type", "sales_order").eq("entity_id", id).order("created_at", { ascending: false }),
     supabase.from("planning_change_logs").select("*").or(`sales_order_id.eq.${id},entity_id.eq.${id}`).order("changed_at", { ascending: false }).limit(200),
   ]);

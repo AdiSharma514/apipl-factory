@@ -11,6 +11,7 @@ import { layerNames } from "@/lib/analytics/meta";
 import { inr, istDate, istDateTime, qty, reelStatus } from "@/lib/purchase/meta";
 import { correctReelNumber, requestStockAdjustment } from "../../../purchase/actions";
 import { fmtWidth, paperKindName } from "@/lib/units";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Reel / lot" };
 
@@ -20,8 +21,8 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
   const supabase = await createClient();
   const [{ data: r }, { data: ledger }, { data: issues }, { data: rsv }] = await Promise.all([
     supabase.from("v_material_lots").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_inventory_ledger").select("*").eq("lot_id", id).order("transaction_id"),
-    supabase.from("v_material_issue_items").select("*").eq("lot_id", id).order("issue_date"),
+    allRows(supabase.from("v_inventory_ledger").select("*").eq("lot_id", id).order("transaction_id").order("transaction_id")),
+    allRows(supabase.from("v_material_issue_items").select("*").eq("lot_id", id).order("issue_date").order("id")),
     supabase.from("v_material_reservations").select("*").eq("lot_id", id).order("created_at"),
   ]);
   if (!r) notFound();

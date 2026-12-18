@@ -17,6 +17,7 @@ import { DashboardLive } from "./live";
 import { InventorySection } from "./inventory-section";
 import { loadDispatchKpis } from "@/lib/fg/queries";
 import type { LoadingSessionRow } from "@/lib/fg/types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -37,10 +38,10 @@ export default async function DashboardPage() {
   const [kpis, machines, todayEntries, openDowntime, delayedRes, wipRes, customers, products, operators, activity] = await Promise.all([
     prod ? loadKpis(supabase) : Promise.resolve(null),
     prod ? loadMachineLive(supabase) : Promise.resolve([] as MachineLive[]),
-    prod ? supabase.from("v_production_entries").select("machine_name, shift_name, accepted_quantity, rejected_quantity, gross_quantity").eq("entry_status", "posted").eq("entry_date", today).limit(5000) : Promise.resolve({ data: [] }),
-    prod ? supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at") : Promise.resolve({ data: [] }),
+    prod ? allRows(supabase.from("v_production_entries").select("machine_name, shift_name, accepted_quantity, rejected_quantity, gross_quantity").eq("entry_status", "posted").eq("entry_date", today).order("id"), 5000) : Promise.resolve({ data: [] }),
+    prod ? allRows(supabase.from("v_downtime_entries").select("*").is("ended_at", null).order("started_at").order("id")) : Promise.resolve({ data: [] }),
     prod && ctx.can("planning.view") ? supabase.from("v_production_jobs").select("id, job_number, customer_name, delivery_date, expected_completion_at, status, pending_quantity").eq("is_delayed", true).not("status", "in", "(completed,cancelled,draft)").order("delivery_date").limit(8) : Promise.resolve({ data: [] }),
-    ctx.can("wip.view") ? supabase.from("v_wip_balances").select("process_name, operation_sequence, input_balance, output_balance, age_days").or("input_balance.gt.0,output_balance.gt.0").limit(5000) : Promise.resolve({ data: [] }),
+    ctx.can("wip.view") ? allRows(supabase.from("v_wip_balances").select("process_name, operation_sequence, input_balance, output_balance, age_days").or("input_balance.gt.0,output_balance.gt.0").order("job_operation_id"), 5000) : Promise.resolve({ data: [] }),
     count("customers", P.customersView),
     count("products", P.productsView),
     count("operators", P.operatorsView),
@@ -50,7 +51,7 @@ export default async function DashboardPage() {
   const fgView = ctx.can("fg.view") || ctx.can("dispatch.view");
   const [dk, loadingRes] = await Promise.all([
     fgView ? loadDispatchKpis(supabase) : Promise.resolve(null),
-    ctx.can("dispatch.view") ? supabase.from("v_loading_sessions").select("*").in("status", ["pending", "in_progress", "completed"]).order("created_at") : Promise.resolve({ data: [] }),
+    ctx.can("dispatch.view") ? allRows(supabase.from("v_loading_sessions").select("*").in("status", ["pending", "in_progress", "completed"]).order("created_at").order("id")) : Promise.resolve({ data: [] }),
   ]);
   const loadingNow = (loadingRes.data ?? []) as LoadingSessionRow[];
   const now = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());

@@ -7,6 +7,7 @@ import { loadMachines, loadOperators } from "@/lib/planning/queries";
 import type { JobOperationRow, JobRow } from "@/lib/planning/types";
 import { formatNumber } from "@/lib/utils";
 import { RouteBuilder } from "./route-builder";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Route Builder" };
 
@@ -16,7 +17,7 @@ export default async function RouteBuilderPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const [{ data: job }, { data: ops }, { data: processes }, machines, operators] = await Promise.all([
     supabase.from("v_production_jobs").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_job_operations").select("*").eq("production_job_id", id).neq("status", "cancelled").order("operation_sequence"),
+    allRows(supabase.from("v_job_operations").select("*").eq("production_job_id", id).neq("status", "cancelled").order("operation_sequence").order("id")),
     supabase.from("processes").select("id, process_code, process_name, sequence_no").eq("is_active", true).order("sequence_no"),
     loadMachines(supabase),
     loadOperators(supabase),

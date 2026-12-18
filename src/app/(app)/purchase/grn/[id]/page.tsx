@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { grnStatus, inr, istDate, istDateTime, qty, qualityStatus } from "@/lib/purchase/meta";
 import { cancelGrn, receiveGrn } from "../../actions";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Goods receipt" };
 
@@ -20,8 +21,8 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
   const supabase = await createClient();
   const [{ data: g }, { data: items }, { data: reels }] = await Promise.all([
     supabase.from("v_goods_receipts").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_grn_items").select("*").eq("grn_id", id).order("line_no"),
-    supabase.from("v_grn_reels").select("*").eq("grn_id", id).order("reel_no"),
+    allRows(supabase.from("v_grn_items").select("*").eq("grn_id", id).order("line_no").order("id")),
+    allRows(supabase.from("v_grn_reels").select("*").eq("grn_id", id).order("reel_no").order("id")),
   ]);
   if (!g) notFound();
   const rl = reels ?? [];

@@ -5,6 +5,7 @@ import { PoForm, type PoLine } from "@/components/purchase/po-form";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { purchaseOptions } from "@/lib/purchase/options";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Edit purchase order" };
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -15,7 +16,7 @@ export default async function EditPoPage({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const [{ data: po }, { data: items }, o, { data: st }] = await Promise.all([
     supabase.from("purchase_orders").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no"),
+    allRows(supabase.from("v_po_items").select("*").eq("po_id", id).order("line_no").order("id")),
     purchaseOptions(supabase),
     supabase.rpc("purchase_settings"),
   ]);

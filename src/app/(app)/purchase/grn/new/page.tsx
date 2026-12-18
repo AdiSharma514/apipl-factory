@@ -5,6 +5,7 @@ import { GrnForm, type GrnPoLine } from "@/components/purchase/grn-form";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { istDate } from "@/lib/purchase/meta";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "New GRN" };
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(Number(v)));
@@ -14,7 +15,7 @@ export default async function NewGrnPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const supabase = await createClient();
   if (!sp.po) {
-    const { data } = await supabase.from("v_purchase_orders").select("id, po_number, supplier_name, expected_delivery_date, pending_qty, is_overdue").in("status", ["approved", "partially_received"]).order("expected_delivery_date");
+    const { data } = await allRows(supabase.from("v_purchase_orders").select("id, po_number, supplier_name, expected_delivery_date, pending_qty, is_overdue").in("status", ["approved", "partially_received"]).order("expected_delivery_date").order("id"));
     return (
       <div className="mx-auto max-w-[1000px]">
         <PageHeader eyebrow="Purchase" title="Receive goods" description="Choose the approved purchase order the delivery belongs to." />
@@ -31,7 +32,7 @@ export default async function NewGrnPage({ searchParams }: { searchParams: Promi
   }
   const [{ data: po }, { data: items }, { data: locs }, { data: nextReel }] = await Promise.all([
     supabase.from("v_purchase_orders").select("*").eq("id", sp.po).maybeSingle(),
-    supabase.from("v_po_items").select("*").eq("po_id", sp.po).order("line_no"),
+    allRows(supabase.from("v_po_items").select("*").eq("po_id", sp.po).order("line_no").order("id")),
     supabase.from("rm_storage_locations").select("id, location_code, location_name").eq("is_active", true).order("location_code"),
     supabase.rpc("next_reel_number_preview"),
   ]);

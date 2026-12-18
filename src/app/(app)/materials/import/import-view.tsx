@@ -46,10 +46,12 @@ export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel
   // AP number collisions (same number twice in the file, or already in the system): decided by the store
   // "skip" | "new" | "keep:<row>|skip" | "keep:<row>|new" | "" (not decided)
   const [clash, setClash] = useState<Record<string, string>>({});
+  // reels already in the reel register are skipped on their own, so the full Excel can be imported again later
+  const inRegister = (r: ParsedReel) => existing.has(r.reel_number.toUpperCase());
   const collisions = useMemo(() => {
     const by = new Map<string, ParsedReel[]>();
-    for (const r of reels) if (!r.skip) by.set(r.reel_number, [...(by.get(r.reel_number) ?? []), r]);
-    return [...by.entries()].filter(([n, rs]) => rs.length > 1 || existing.has(n.toUpperCase())).map(([num, rows]) => ({ num, rows, inSystem: existing.has(num.toUpperCase()) }));
+    for (const r of reels) if (!r.skip && !existing.has(r.reel_number.toUpperCase())) by.set(r.reel_number, [...(by.get(r.reel_number) ?? []), r]);
+    return [...by.entries()].filter(([, rs]) => rs.length > 1).map(([num, rows]) => ({ num, rows, inSystem: false }));
   }, [reels, existing]);
   const clashOf = useMemo(() => new Map(collisions.map((c) => [c.num, c])), [collisions]);
   const openClashes = collisions.filter((c) => !clash[c.num]);
@@ -58,6 +60,7 @@ export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel
     const imp: Row[] = [], sk: ParsedReel[] = [];
     for (const r of reels) {
       if (r.skip) { sk.push(r); continue; }
+      if (inRegister(r)) { sk.push({ ...r, skip: "already in the reel register" }); continue; }
       const c = clashOf.get(r.reel_number);
       if (!c) { imp.push(r); continue; }
       const d = clash[c.num] ?? "";
@@ -68,7 +71,9 @@ export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel
       else sk.push({ ...r, skip: c.inSystem ? "AP number already in the system — skipped as you chose" : "AP number used twice — skipped as you chose" });
     }
     return { toImport: imp, skipped: sk };
-  }, [reels, clash, clashOf]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reels, clash, clashOf, existing]);
+  const alreadyIn = skipped.filter((r) => r.skip === "already in the reel register").length;
   const warned = useMemo(() => toImport.filter((r) => r.warning), [toImport]);
   const groups = useMemo(() => {
     const m = new Map<string, { n: number; kg: number }>();
@@ -177,7 +182,7 @@ export function ImportView({ locations, nextReel }: { locations: Opt[]; nextReel
       {error && <p className="rounded-md border border-breakdown/30 bg-breakdown-bg px-3 py-2 text-sm text-breakdown">{error}</p>}
 
       {sheets && <>
-        <Panel title="What was found" description={`${toImport.length.toLocaleString("en-IN")} reels with balance (${qty(totalKg)} kg) will be added. ${skipped.length} rows are skipped.${nextReel ? ` The AP series currently continues from ${nextReel}.` : ""}`}>
+        <Panel title="What was found" description={`${toImport.length.toLocaleString("en-IN")} reels with balance (${qty(totalKg)} kg) will be added. ${skipped.length} rows are skipped${alreadyIn ? ` (${alreadyIn.toLocaleString("en-IN")} of them already in the reel register)` : ""}.${nextReel ? ` The AP series currently continues from ${nextReel}.` : ""}`}>
           <div className="mb-3 flex flex-wrap gap-1.5 text-xs">{sheets.map((s) => (
             <span key={s.name} className={`rounded border px-2 py-1 ${s.used ? "" : "text-muted-foreground line-through"}`} title={s.reason}><FileSpreadsheet className="mr-1 inline size-3" />{s.name}{s.used ? ` · ${s.rows} rows` : ""}</span>))}</div>
           <div className="overflow-x-auto"><table className="data-table text-sm">

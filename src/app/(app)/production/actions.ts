@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { EntryResult, MachineStatusCode, ProductionResult } from "@/lib/production/types";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /**
  * Production writes are database commands: the database checks permissions,
@@ -89,7 +90,7 @@ export async function getNotifications(): Promise<{ items: NotificationItem[]; u
   const supabase = await createClient();
   const [{ data: items }, { data: reads }] = await Promise.all([
     supabase.from("notifications").select("id, kind, severity, title, body, link, created_at").order("created_at", { ascending: false }).limit(30),
-    supabase.from("notification_reads").select("notification_id").limit(1000),
+    allRows(supabase.from("notification_reads").select("notification_id").order("notification_id"), 1000),
   ]);
   const readSet = new Set(((reads ?? []) as { notification_id: string }[]).map((r) => r.notification_id));
   const list = ((items ?? []) as Omit<NotificationItem, "read">[]).map((n) => ({ ...n, read: readSet.has(n.id) }));

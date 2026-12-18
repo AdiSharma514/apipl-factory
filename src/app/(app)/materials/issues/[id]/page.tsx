@@ -12,6 +12,7 @@ import { layerNames } from "@/lib/analytics/meta";
 import { istDateTime, qty } from "@/lib/purchase/meta";
 import { confirmIssueReceipt } from "../../../purchase/actions";
 import { ReturnForm } from "./return-form";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Material issue" };
 
@@ -21,8 +22,8 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   const [{ data: i }, { data: lines }, { data: rets }] = await Promise.all([
     supabase.from("v_material_issues").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_material_issue_items").select("*").eq("issue_id", id).order("line_no"),
-    supabase.from("v_material_returns").select("*").eq("issue_id", id).order("return_date"),
+    allRows(supabase.from("v_material_issue_items").select("*").eq("issue_id", id).order("line_no").order("id")),
+    allRows(supabase.from("v_material_returns").select("*").eq("issue_id", id).order("return_date").order("id")),
   ]);
   if (!i) notFound();
   const ln = lines ?? [];

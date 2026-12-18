@@ -11,6 +11,7 @@ import { analytics, loadFilterOptions, loadNameMaps } from "@/lib/analytics/quer
 import { fmtPct, fmtQty, rejectionReasonLabels, type FactRow } from "@/lib/analytics/meta";
 import { groupBy, pct, requireAny, sum } from "@/lib/analytics/page";
 import { addDays, fmtDay } from "@/lib/planning/time";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata: Metadata = { title: "Quality & rejection" };
 type NameMaps = Awaited<ReturnType<typeof loadNameMaps>>;
@@ -31,7 +32,7 @@ export default async function QualityPage({ searchParams }: { searchParams: Prom
   const [facts, reasons, holdRes, rule, options, names] = await Promise.all([
     analytics<FactRow>(supabase, "analytics_production_facts", f),
     analytics<{ reason: string; quantity: number; entries: number | null; rejected_total: number }>(supabase, "analytics_rejection_reasons", f),
-    ctx.can("fg.view") ? supabase.from("v_fg_lots").select("quality_hold").gt("quality_hold", 0).limit(5000) : Promise.resolve({ data: null }),
+    ctx.can("fg.view") ? allRows(supabase.from("v_fg_lots").select("quality_hold").gt("quality_hold", 0).order("fg_receipt_id"), 5000) : Promise.resolve({ data: null }),
     ctx.can("alerts.view") ? supabase.from("management_alert_rules").select("threshold, min_quantity").eq("alert_type", "high_rejection").maybeSingle() : Promise.resolve({ data: null }),
     loadFilterOptions(supabase, ["machines", "processes", "customers", "products", "jobs", "shifts"]),
     loadNameMaps(supabase),
