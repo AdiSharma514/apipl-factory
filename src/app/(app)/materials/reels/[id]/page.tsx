@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -30,7 +32,8 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="mx-auto max-w-[1500px] space-y-4">
       <PageHeader eyebrow={r.is_paper ? "Paper reel" : "Material lot"} title={r.lot_number}
-        actions={<>{ctx.isSuperAdmin && r.is_paper && <FormButton label="Correct reel number" variant="ghost" action={correctReelNumber} extra={{ lot_id: r.id }}
+        actions={<><Button asChild variant="outline"><Link href={`/materials/labels?ids=${r.id}`} target="_blank"><Printer /> {r.is_paper ? "Print sticker" : "Print label"}</Link></Button>
+        {ctx.isSuperAdmin && r.is_paper && <FormButton label="Correct reel number" variant="ghost" action={correctReelNumber} extra={{ lot_id: r.id }}
           description={`Use only when ${r.lot_number} was entered wrongly. The GRN and history follow the corrected number; the change is logged with your reason.`} success="Reel number corrected"
           fields={[{ name: "new_number", label: "Correct AP number", type: "text", required: true, help: "e.g. AP-33519 or 33519" }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />}
         {ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent

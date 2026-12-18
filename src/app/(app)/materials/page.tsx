@@ -27,6 +27,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow="Inventory" title="Raw material stock"
         description="Stock comes only from accepted goods receipts and is moved only by documents: reservation, issue, consumption, return, wastage and approved adjustments."
         actions={<>
+          {ctx.can("materials.manage") && <Button asChild variant="outline"><Link href="/materials/inward">Stock inward</Link></Button>}
           {ctx.can("materials.issue") && <Button asChild><Link href="/materials/issues/new">Issue to production</Link></Button>}
           {ctx.can("indent.create") && <Button asChild variant="outline"><Link href="/purchase/indents/new">Request material</Link></Button>}
         </>} />

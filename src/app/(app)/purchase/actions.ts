@@ -66,6 +66,7 @@ export async function confirmIssueReceipt(id: string, receivedBy?: string) {
   return rpc("confirm_issue_receipt", { p_issue_id: id, p_received_by_name: receivedBy || null }, M);
 }
 export async function recordMaterialReturn(v: Record<string, unknown>) { return rpc<string>("record_material_return", { p: v }, M); }
+export async function stockInward(p: Record<string, unknown>) { return rpc<{ id: string; lot_number: string; material_id: string; material_name: string; material_created: boolean; supplier_created: boolean }>("stock_inward", { p }, M); }
 export async function correctReelNumber(v: Record<string, unknown>) {
   return rpc("correct_reel_number", { p_lot_id: v.lot_id, p_new_number: v.new_number, p_reason: v.reason }, M);
 }
