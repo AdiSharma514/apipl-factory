@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, PackagePlus, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ export interface ReceivableJob { production_job_id: string; job_number: string; 
 const statusMeta = { pending_approval: { label: "Awaiting quality approval", variant: "pending" }, received: { label: "Received", variant: "running" }, rejected: { label: "Rejected", variant: "breakdown" } } as const;
 
 export function ReceiptsView({ rows, receivable, locations, perms }: {
-  rows: FgReceiptRow[]; receivable: ReceivableJob[]; locations: { id: string; location_code: string; location_name: string }[]; perms: { manage: boolean; approve: boolean };
+  rows: FgReceiptRow[]; receivable: ReceivableJob[]; locations: { id: string; location_code: string; location_name: string }[]; perms: { manage: boolean; approve: boolean; inspect?: boolean };
 }) {
   const live = useRealtimeRefresh(["fg_receipts", "fg_transactions"]);
   const [approve, setApprove] = useState<FgReceiptRow | null>(null);
@@ -51,6 +52,7 @@ export function ReceiptsView({ rows, receivable, locations, perms }: {
                   <div>Rejected<br /><b className="text-sm text-breakdown">{qty(r.rejected_quantity)}</b></div>
                   <div>To receive<br /><b className="text-sm text-running">{qty(r.receivable_now)}</b></div>
                 </div>
+                {perms.inspect && <Button asChild size="sm" variant="outline" className="w-full"><Link href={`/quality/inspections/new?stage=finished_goods&fg_receipt=${r.id}`}>QC inspection (approve / hold by result)</Link></Button>}
                 {perms.approve ? (
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setReject(r)}><XCircle /> Reject</Button>

@@ -16,6 +16,8 @@ import {
   ScrollText,
   Settings,
   BadgeIndianRupee,
+  ShieldCheck,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { P } from "./permissions";
@@ -102,6 +104,35 @@ export const navigation: NavItem[] = [
       { title: "Dispatch History", href: "/dispatch/history", permission: "dispatch.view" },
       { title: "Customer Deliveries", href: "/dispatch/customers", permission: "dispatch.view" },
       { title: "Returns", href: "/dispatch/returns", permission: "fg.view" },
+    ],
+  },
+  {
+    title: "Quality",
+    icon: ShieldCheck,
+    children: [
+      { title: "Quality Dashboard", href: "/quality", permission: "quality.view|quality.inspect|quality.manage", exact: true },
+      { title: "Inspections", href: "/quality/inspections", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "Quality Holds", href: "/quality/holds", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "NCR", href: "/quality/ncr", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "CAPA", href: "/quality/capa", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "Customer Complaints", href: "/quality/complaints", permission: "quality.view|quality.raise|quality.manage" },
+      { title: "Inspection Templates", href: "/quality/templates", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "Quality Documents", href: "/quality/documents", permission: "quality.view|quality.inspect|quality.manage" },
+      { title: "Quality Reports", href: "/reports?report=quality_incoming", permission: "quality.view|quality.manage" },
+    ],
+  },
+  {
+    title: "Maintenance",
+    icon: Wrench,
+    children: [
+      { title: "Maintenance Dashboard", href: "/maintenance", permission: "maintenance.view", exact: true },
+      { title: "Report a Problem", href: "/maintenance/report", permission: "maintenance.request|production.entry" },
+      { title: "Breakdowns", href: "/maintenance/breakdowns", permission: "maintenance.view" },
+      { title: "Work Orders", href: "/maintenance/work-orders", permission: "maintenance.view" },
+      { title: "PM Plans", href: "/maintenance/plans", permission: "maintenance.view" },
+      { title: "Machines & Equipment", href: "/maintenance/machines", permission: "maintenance.view" },
+      { title: "Spare Parts", href: "/maintenance/spares", permission: "maintenance.view|materials.view" },
+      { title: "Maintenance Reports", href: "/reports?report=maint_breakdowns", permission: "maintenance.view" },
     ],
   },
   {

@@ -549,6 +549,12 @@ begin
   if not (public.has_permission('maintenance.request') or public.has_permission('production.entry') or public.has_permission('maintenance.manage')) then
     raise exception 'You do not have permission to report breakdowns.' using errcode = '42501';
   end if;
+  -- a retried request returns the breakdown it already created
+  if nullif(p->>'client_request_id', '') is not null then
+    select b.id into v_bd from public.machine_status_logs l join public.maintenance_breakdowns b on b.downtime_id = l.downtime_id
+     where l.client_request_id = (p->>'client_request_id')::uuid limit 1;
+    if v_bd is not null then return v_bd; end if;
+  end if;
   select * into m from public.machines where id = nullif(p->>'machine_id', '')::uuid;
   if not found or not public.can_access_plant(m.plant_id) then raise exception 'Choose the machine.'; end if;
   if nullif(p->>'category', '') is null then raise exception 'Choose the breakdown category.'; end if;
@@ -853,3 +859,23 @@ begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- People to choose as CAPA owner / responsible person / technician (names only)
+-- ---------------------------------------------------------------------------
+create or replace function public.qm_people(p_kind text default 'all')
+returns table (id uuid, full_name text, role_name text)
+language sql stable security definer set search_path = '' as $$
+  select p.id, coalesce(nullif(trim(p.full_name), ''), p.email) as full_name, r.name as role_name
+    from public.profiles p left join public.roles r on r.id = p.role_id
+   where p.is_active
+     and (public.has_permission('quality.view') or public.has_permission('quality.raise') or public.has_permission('maintenance.view') or public.has_permission('maintenance.request'))
+     and (p.plant_id is null or public.can_access_plant(p.plant_id))
+     and (p_kind = 'all'
+          or r.code = 'super_admin'
+          or exists (select 1 from public.role_permissions rp join public.permissions pm on pm.id = rp.permission_id
+                      where rp.role_id = p.role_id and pm.code = case p_kind when 'technician' then 'maintenance.execute' when 'quality' then 'quality.inspect' else p_kind end))
+   order by 2
+$$;
+revoke execute on function public.qm_people(text) from public, anon;
+grant execute on function public.qm_people(text) to authenticated;

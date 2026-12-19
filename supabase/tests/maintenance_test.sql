@@ -200,7 +200,8 @@ select pt.fails('closed work order cannot take more spares', :MT::uuid, format($
 select pt.fails('sales cannot report breakdowns', :SE::uuid, format($q$select public.report_breakdown(jsonb_build_object('machine_id', %L, 'category', 'mechanical', 'problem_description', 'noise'))$q$, pt.m('PRN-01')), 'permission');
 select pt.fails('breakdown needs a category', :PRD::uuid, format($q$select public.report_breakdown(jsonb_build_object('machine_id', %L, 'problem_description', 'Main drive tripping'))$q$, pt.m('PRN-01')), 'category');
 select pt.put('bd1', pt.val(:PRD::uuid, format($q$select public.report_breakdown(jsonb_build_object('machine_id', %L, 'category', 'electrical', 'severity', 'critical',
-  'problem_description', 'Main drive motor tripping on overload', 'production_impact', 'Printing stopped; 2 jobs waiting'))$q$, pt.m('PRN-01'))));
+  'problem_description', 'Main drive motor tripping on overload', 'production_impact', 'Printing stopped; 2 jobs waiting', 'client_request_id', 'c8000000-0000-0000-0000-0000000000b1'))$q$, pt.m('PRN-01'))));
+select pt.check('retried report returns the same breakdown', pt.val(:PRD::uuid, format($q$select public.report_breakdown(jsonb_build_object('machine_id', %L, 'category', 'electrical', 'problem_description', 'Main drive motor tripping on overload', 'client_request_id', 'c8000000-0000-0000-0000-0000000000b1'))$q$, pt.m('PRN-01'))) = pt.id('bd1')::text);
 select pt.check('breakdown recorded: number, machine down, downtime open, critical alert',
   (select breakdown_number ~ '^BD' and status = 'reported' and severity = 'critical' and category = 'electrical' and reported_by = :PRD::uuid from public.maintenance_breakdowns where id = pt.id('bd1'))
   and (select current_status = 'breakdown' from public.machines where machine_code = 'PRN-01')
@@ -335,6 +336,8 @@ select pt.fails('maintenance ledger lines cannot be changed', :OWN::uuid, format
 select pt.fails('clients cannot call the status grant', :MT::uuid, $q$select app_private.with_grant('production.entry')$q$, 'permission denied');
 select pt.check('sales executive sees no maintenance records', pt.val(:SE::uuid, 'select count(*) from public.v_maintenance_work_orders') = '0' and pt.val(:SE::uuid, 'select count(*) from public.maintenance_breakdowns') = '0');
 select pt.check('technician sees work orders and breakdowns', pt.val(:MT::uuid, 'select count(*) from public.v_maintenance_work_orders')::int >= 4 and pt.val(:MT::uuid, 'select count(*) from public.v_maintenance_breakdowns')::int >= 4);
+select pt.check('technician list for assignment (names only)', pt.val(:MM::uuid, $q$select string_agg(full_name, ', ' order by full_name) from public.qm_people('technician') where full_name like 'Technician%'$q$) = 'Technician Ravi, Technician Suresh');
+select pt.fails('people list not available without signing in', null, $q$set local role anon; select * from public.qm_people('all')$q$, 'permission denied');
 select pt.check('work orders, breakdowns, plans, spare usage audited', (select count(distinct module) from public.audit_logs where module in ('maintenance_work_orders', 'maintenance_breakdowns', 'maintenance_plans', 'maintenance_spare_usage')) = 4);
 
 -- ---------------------------------------------------------------------------

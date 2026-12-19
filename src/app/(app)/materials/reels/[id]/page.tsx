@@ -9,6 +9,7 @@ import { FormButton } from "@/components/purchase/form-button";
 import { Facts, StatusPill } from "@/components/purchase/status-pill";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
+import { resultMeta } from "@/lib/quality/meta";
 import { layerNames } from "@/lib/analytics/meta";
 import { inr, istDate, istDateTime, qty, reelStatus } from "@/lib/purchase/meta";
 import { correctReelNumber, requestStockAdjustment } from "../../../purchase/actions";
@@ -21,6 +22,9 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
   const ctx = await requireAny(["materials.view", "materials.manage", "materials.issue", "materials.confirm"]);
   const { id } = await params;
   const supabase = await createClient();
+  const canQc = ctx.can("quality.view") || ctx.can("quality.inspect");
+  const { data: qcs } = canQc ? await supabase.from("v_quality_inspections").select("id, inspection_number, inspection_date, stage, result, created_by_name, remarks").eq("lot_id", id).order("created_at", { ascending: false })
+    : { data: [] as { id: string; inspection_number: string; inspection_date: string; stage: string; result: string; created_by_name: string; remarks: string | null }[] };
   const [{ data: r }, { data: ledger }, { data: issues }, { data: rsv }] = await Promise.all([
     supabase.from("v_material_lots").select("*").eq("id", id).maybeSingle(),
     allRows(supabase.from("v_inventory_ledger").select("*").eq("lot_id", id).order("transaction_id").order("transaction_id")),
@@ -33,12 +37,15 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
     <div className="mx-auto max-w-[1500px] space-y-4">
       <PageHeader eyebrow={r.is_paper ? "Paper reel" : "Material lot"} title={r.lot_number}
         actions={<><Button asChild variant="outline"><Link href={`/materials/labels?ids=${r.id}`} target="_blank"><Printer /> {r.is_paper ? "Print sticker" : "Print label"}</Link></Button>
+        {ctx.can("quality.inspect") && Number(r.stock_balance) > 0 && <Button asChild variant="outline"><Link href={`/quality/inspections/new?stage=${r.is_paper ? "incoming_paper" : "incoming_consumable"}&lot=${r.id}`}>QC inspection</Link></Button>}
         {ctx.isSuperAdmin && r.is_paper && <FormButton label="Correct reel number" variant="ghost" action={correctReelNumber} extra={{ lot_id: r.id }}
           description={`Use only when ${r.lot_number} was entered wrongly. The GRN and history follow the corrected number; the change is logged with your reason.`} success="Reel number corrected"
           fields={[{ name: "new_number", label: "Correct AP number", type: "text", required: true, help: "e.g. AP-33519 or 33519" }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />}
         {ctx.can("materials.manage") && Number(r.stock_balance) > 0 && <FormButton label="Request adjustment" action={requestStockAdjustment} extra={{ lot_id: r.id }} idempotent
           description={`Stock now ${qty(r.stock_balance, r.unit_code)}. The adjustment is posted only after approval.`} success="Adjustment sent for approval"
           fields={[{ name: "quantity", label: "Adjustment (+ found / − short)", type: "number", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />}</>} />
+      {canQc && (qcs ?? []).length > 0 && <div className="flex flex-wrap gap-2 rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-muted-foreground">Quality inspections:</span>
+        {(qcs ?? []).map((q) => <Link key={q.id} className="text-primary hover:underline" href={`/quality/inspections/${q.id}`}>{q.inspection_number} ({istDate(q.inspection_date)}) · {resultMeta[q.result]?.label ?? q.result}</Link>)}</div>}
       <Panel title={r.material_name} actions={<StatusPill meta={reelStatus} status={r.status} />}>
         <Facts items={[["Paper type", r.paper_type ? `${paperKindName(r.paper_type)} (${r.paper_type})` : null], ["Mill reel no", r.supplier_reel_number], ["GSM", r.gsm ? Number(r.gsm) : null], ["BF", r.bf ? Number(r.bf) : null], ["Width", r.reel_size_mm ? fmtWidth(r.reel_size_mm) : null],
           ["Layer", r.paper_layer], ["Batch", r.batch_number], ...attrs.map(([k, v]) => [k.replace(/_/g, " "), String(v)] as [string, string]),
