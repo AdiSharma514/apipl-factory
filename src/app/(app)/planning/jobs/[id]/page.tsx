@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { ArtworkOpenButton } from "@/components/sales/artwork-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +69,8 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
         eyebrow="Production Job"
         title={j.job_number}
         description={`${j.customer_name} · ${spec.description ?? j.product_name}`}
-        actions={
+        actions={<>
+          {ctx.can("quality.inspect") && !["draft", "cancelled"].includes(j.status) && <Button asChild variant="outline" size="sm"><Link href={`/quality/inspections/new?job=${j.id}`}>QC inspection</Link></Button>}
           <JobActions
             job={{ id: j.id, job_number: j.job_number, status: j.status, status_before_hold: j.status_before_hold, priority: j.priority, planned_quantity: Number(j.planned_quantity),
                    planned_start_at: j.planned_start_at, expected_completion_at: j.expected_completion_at, delivery_date: j.delivery_date, remarks: j.remarks,
@@ -76,7 +78,7 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
             canManage={ctx.can("planning.manage")}
             canApprove={ctx.can("planning.approve")}
             canApproveQty={ctx.can("orders.approve")}
-          />
+          /></>
         }
       />
 

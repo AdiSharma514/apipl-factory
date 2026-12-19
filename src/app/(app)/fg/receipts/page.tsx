@@ -24,7 +24,7 @@ export default async function FgReceiptsPage() {
       <PageHeader eyebrow="Finished goods" title="FG receipts"
         description="Completed jobs come here automatically for quality approval. Only the approved quantity enters stock; rejected production never does." />
       <ReceiptsView rows={(rRes.data ?? []) as FgReceiptRow[]} receivable={(jobsRes.data ?? []) as ReceivableJob[]} locations={locations}
-        perms={{ manage: ctx.can("fg.manage"), approve: ctx.can("fg.approve") }} />
+        perms={{ manage: ctx.can("fg.manage"), approve: ctx.can("fg.approve"), inspect: ctx.can("quality.inspect") }} />
     </div>
   );
 }

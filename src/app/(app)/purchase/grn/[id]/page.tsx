@@ -11,6 +11,7 @@ import { InspectionForm } from "@/components/purchase/inspection-form";
 import { Facts, StatusPill } from "@/components/purchase/status-pill";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
+import { resultMeta } from "@/lib/quality/meta";
 import { grnStatus, inr, istDate, istDateTime, qty, qualityStatus } from "@/lib/purchase/meta";
 import { cancelGrn, receiveGrn } from "../../actions";
 import { allRows } from "@/lib/supabase/all-rows";
@@ -21,11 +22,15 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
   const ctx = await requireAny(["purchase.view", "purchase.manage", "grn.manage", "purchase.approve"]);
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: g }, { data: items }, { data: reels }] = await Promise.all([
+  const canQc = ctx.can("quality.view") || ctx.can("quality.inspect");
+  const [{ data: g }, { data: items }, { data: reels }, { data: qcRows }] = await Promise.all([
     supabase.from("v_goods_receipts").select("*").eq("id", id).maybeSingle(),
     allRows(supabase.from("v_grn_items").select("*").eq("grn_id", id).order("line_no").order("id")),
     allRows(supabase.from("v_grn_reels").select("*").eq("grn_id", id).order("reel_no").order("id")),
+    canQc ? supabase.from("v_quality_inspections").select("id, lot_id, inspection_number, result").eq("grn_id", id).order("created_at") : Promise.resolve({ data: [] as { id: string; lot_id: string; inspection_number: string; result: string }[] }),
   ]);
+  const qcByLot = new Map<string, { id: string; inspection_number: string; result: string }>();
+  for (const q of qcRows ?? []) qcByLot.set(q.lot_id, q);
   if (!g) notFound();
   const rl = reels ?? [];
   const it = items ?? [];
@@ -68,14 +73,17 @@ export default async function GrnPage({ params }: { params: Promise<{ id: string
           <div className="overflow-x-auto"><table className="data-table min-w-[1000px] text-sm">
             <thead><tr><th>AP no.</th><th>Mill reel</th><th>Material</th><th>Layer</th>
               <th className="text-right">GSM</th><th className="text-right">BF</th><th className="text-right">Width</th><th className="text-right">Gross</th>
-              <th className="text-right">Core</th><th className="text-right">Net</th><th>Location</th><th>Quality</th></tr></thead>
+              <th className="text-right">Core</th><th className="text-right">Net</th><th>Location</th><th>Quality</th>{canQc && <th>QC measurement</th>}</tr></thead>
             <tbody>{rl.map((r) => (
               <tr key={r.id} className="border-b last:border-0">
                 <td className="py-1.5 font-medium">{r.lot_id ? <Link className="text-primary hover:underline" href={`/materials/reels/${r.lot_id}`}>{r.reel_code}</Link> : r.reel_code ?? <span className="text-muted-foreground">on receipt</span>}</td>
                 <td className="text-xs">{r.supplier_reel_number ?? ""}</td><td className="text-xs">{r.material_name}</td><td className="text-xs">{r.paper_layer ?? ""}</td>
                 <td className="text-right tabular-nums">{Number(r.gsm)}</td><td className="text-right tabular-nums">{r.bf ? Number(r.bf) : "—"}</td><td className="text-right tabular-nums">{fmtInches(r.reel_width_mm)}<div className="text-xs text-muted-foreground">{Math.round(Number(r.reel_width_mm))} mm</div></td>
                 <td className="text-right tabular-nums">{qty(r.gross_weight)}</td><td className="text-right tabular-nums">{qty(r.core_weight)}</td><td className="text-right font-medium tabular-nums">{qty(r.net_weight)}</td>
-                <td className="text-xs">{r.location_name ?? ""}</td><td><StatusPill meta={qualityStatus} status={r.quality_status} />{r.rejection_reason && <div className="text-xs text-muted-foreground">{r.rejection_reason}</div>}</td></tr>))}</tbody></table></div>
+                <td className="text-xs">{r.location_name ?? ""}</td><td><StatusPill meta={qualityStatus} status={r.quality_status} />{r.rejection_reason && <div className="text-xs text-muted-foreground">{r.rejection_reason}</div>}</td>
+                {canQc && <td className="text-xs">{r.lot_id ? (qcByLot.get(r.lot_id)
+                  ? <Link className="text-primary hover:underline" href={`/quality/inspections/${qcByLot.get(r.lot_id)!.id}`}>{qcByLot.get(r.lot_id)!.inspection_number} · {resultMeta[qcByLot.get(r.lot_id)!.result]?.label}</Link>
+                  : ctx.can("quality.inspect") ? <Link className="text-primary hover:underline" href={`/quality/inspections/new?stage=incoming_paper&lot=${r.lot_id}`}>Inspect</Link> : "—") : "—"}</td>}</tr>))}</tbody></table></div>
           {inspected && <p className="mt-2 text-xs text-muted-foreground">Rejected reels are not in stock. Return them to the supplier against this GRN.</p>}
         </Panel>
       )}
