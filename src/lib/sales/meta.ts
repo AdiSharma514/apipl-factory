@@ -118,3 +118,10 @@ export function fillTemplate(body: string, values: Record<string, unknown>) {
 export type QuoteLine = { key: string; item_category: string; product_id: string; description: string; quantity: string; unit_id: string; basic_rate: string; discount_pct: string; freight_per_unit: string; gst_pct: string; hsn_code: string; remarks: string };
 const lineKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 export const blankQuoteLine = (): QuoteLine => ({ key: lineKey(), item_category: "corrugated_box", product_id: "", description: "", quantity: "", unit_id: "", basic_rate: "", discount_pct: "0", freight_per_unit: "0", gst_pct: "", hsn_code: "", remarks: "" });
+export const artworkStatus: StatusMeta = {
+  draft: { label: "New", variant: "outline" },
+  sent: { label: "Sent to customer", variant: "navy" },
+  approved: { label: "Customer approved", variant: "running" },
+  rejected: { label: "Rejected", variant: "breakdown" },
+  superseded: { label: "Replaced", variant: "idle" },
+};

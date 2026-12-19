@@ -102,3 +102,10 @@ export async function reviseQuotationForm(v: Record<string, unknown>) { return r
 export async function convertQuotationForm(v: Record<string, unknown>) { const { quotation_id, ...h } = v; return convertQuotation(String(quotation_id), h); }
 export async function approveOrderForm(v: Record<string, unknown>) { const { order_id, ...p } = v; return approveOrder(String(order_id), p); }
 export async function creditNoteStep(id: string, action: string, reason?: string) { return creditNoteAction(id, action, reason); }
+
+// product artwork (the file itself is uploaded by the browser straight into the private storage bucket)
+export async function registerArtwork(p: Record<string, unknown>) { return rpc<string>("register_product_artwork", { p }, ["/sales", "/planning"]); }
+export async function artworkAction(id: string, action: string, p: Record<string, unknown> = {}) {
+  return rpc("artwork_action", { p_id: id, p_action: action, p: clean(p) }, ["/sales", "/planning"]);
+}
+export async function artworkForm(v: Record<string, unknown>) { const { artwork_id, action, ...p } = v; return artworkAction(String(artwork_id), String(action), p); }

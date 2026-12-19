@@ -244,10 +244,36 @@ select pt.fails('credit override needs a reason', :SM::uuid, format('select publ
 select pt.ok('lower the sales manager limit to ₹1,00,000 (settings)', :OWN::uuid, $q$select public.save_sales_settings('{"sales.approval_limits":{"sales_executive":0,"sales_manager":100000}}'::jsonb)$q$);
 select pt.fails('sales manager above own approval limit is blocked', :SM::uuid, format($q$select public.approve_sales_order(%L, '{"credit_override_reason":"Long-standing customer"}'::jsonb)$q$, pt.id('so')), 'approval limit');
 select pt.ok('restore limit', :OWN::uuid, $q$select public.save_sales_settings('{"sales.approval_limits":{"sales_executive":0,"sales_manager":2500000}}'::jsonb)$q$);
+-- ---------------------------------------------------------------------------
+-- Artwork: printed product needs customer-approved artwork (or an authorised reason)
+-- ---------------------------------------------------------------------------
+select pt.check('check warns: printed product without approved artwork', pt.val(:SM::uuid, format($q$select (c->'warnings' @> '[{"code":"artwork"}]')::text from public.check_sales_order(%L) c$q$, pt.id('so'))) = 'true');
+select pt.fails('store keeper cannot upload artwork files', :SK::uuid, format($q$insert into storage.objects (bucket_id, name) values ('product-artwork', %L)$q$, pt.id('prod') || '/hack.pdf'), 'row-level security|permission');
+select pt.fails('upload only into an existing product folder', :SE::uuid, $q$insert into storage.objects (bucket_id, name) values ('product-artwork', 'not-a-product/x.pdf')$q$, 'row-level security|permission');
+select pt.ok('executive uploads artwork V1 file', :SE::uuid, format($q$insert into storage.objects (bucket_id, name) values ('product-artwork', %L)$q$, pt.id('prod') || '/v1-solar-box.pdf'));
+select pt.fails('registering a file that was not uploaded is refused', :SE::uuid, format($q$select public.register_product_artwork(jsonb_build_object('product_id', %L, 'storage_path', %L, 'file_name', 'x.pdf', 'mime_type', 'application/pdf', 'size_bytes', 1000))$q$,
+  pt.id('prod'), pt.id('prod') || '/missing.pdf'), 'not found');
+select pt.fails('only PDF / images', :SE::uuid, format($q$select public.register_product_artwork(jsonb_build_object('product_id', %L, 'storage_path', %L, 'file_name', 'x.exe', 'mime_type', 'application/x-msdownload', 'size_bytes', 1000))$q$,
+  pt.id('prod'), pt.id('prod') || '/v1-solar-box.pdf'), 'PDF');
+select pt.put('art1', pt.val(:SE::uuid, format($q$select public.register_product_artwork(jsonb_build_object('product_id', %L, 'storage_path', %L, 'file_name', 'Solar box artwork.pdf', 'mime_type', 'application/pdf', 'size_bytes', 2450000))$q$,
+  pt.id('prod'), pt.id('prod') || '/v1-solar-box.pdf')));
+select pt.check('registering the same upload twice returns the same version', pt.val(:SE::uuid, format($q$select public.register_product_artwork(jsonb_build_object('product_id', %L, 'storage_path', %L, 'file_name', 'Solar box artwork.pdf', 'mime_type', 'application/pdf', 'size_bytes', 2450000))$q$,
+  pt.id('prod'), pt.id('prod') || '/v1-solar-box.pdf'))::uuid = pt.id('art1'));
+select pt.check('V1 draft linked to the current specification revision', (select version_no = 1 and status = 'draft' and spec_revision_id = pt.id('rev1') from public.product_artworks where id = pt.id('art1')));
+select pt.check('draft artwork does not clear the warning', pt.val(:SM::uuid, format($q$select (c->'warnings' @> '[{"code":"artwork"}]')::text from public.check_sales_order(%L) c$q$, pt.id('so'))) = 'true');
+select pt.ok('mark sent to customer', :SE::uuid, format($q$select public.artwork_action(%L, 'send', '{"via":"email"}'::jsonb)$q$, pt.id('art1')));
+select pt.fails('customer approval needs who and how', :SE::uuid, format($q$select public.artwork_action(%L, 'approve', '{"customer_approved_by":"Mr Verma"}'::jsonb)$q$, pt.id('art1')), 'reason');
+select pt.fails('store keeper cannot record approval', :SK::uuid, format($q$select public.artwork_action(%L, 'approve', '{"customer_approved_by":"x","approval_reference":"mail"}'::jsonb)$q$, pt.id('art1')), 'permission');
+select pt.ok('customer approved V1', :SE::uuid, format($q$select public.artwork_action(%L, 'approve', '{"customer_approved_by":"Mr Verma","approval_reference":"Approved on mail 12 Dec"}'::jsonb)$q$, pt.id('art1')));
+select pt.fails('approved artwork file cannot be replaced', :OWN::uuid, format($q$update public.product_artworks set storage_path = 'x' where id = %L$q$, pt.id('art1')), 'permission|replaced');
+select pt.fails('artwork cannot be deleted', :OWN::uuid, format($q$delete from public.product_artworks where id = %L$q$, pt.id('art1')), 'permission|deleted');
+select pt.check('warning gone once artwork is approved', pt.val(:SM::uuid, format($q$select (c->'warnings' @> '[{"code":"artwork"}]')::text from public.check_sales_order(%L) c$q$, pt.id('so'))) = 'false');
+select pt.check('production users can see artwork (view)', pt.val(:PLN::uuid, format('select count(*) from public.v_product_artworks where product_id = %L', pt.id('prod'))) = '1');
 select pt.ok('sales manager approves with credit override reason', :SM::uuid, format($q$select public.approve_sales_order(%L, '{"credit_override_reason":"Long-standing customer, payment assured"}'::jsonb)$q$, pt.id('so')));
 select pt.check('approved: status confirmed, approval recorded with the check and reason', (select status = 'confirmed' and approval_status = 'approved' and confirmed_by = :SM::uuid
   and credit_override_reason like 'Long-standing%' and approval_check ? 'warnings' from public.sales_orders where id = pt.id('so')));
 select pt.check('planning notified', exists (select 1 from public.notifications where kind = 'order_approved' and entity_id = pt.id('so')));
+select pt.check('approved order locks artwork V1 on its line', (select artwork_id = pt.id('art1') from public.order_items where sales_order_id = pt.id('so')));
 
 -- price below the agreed price needs an authorised override
 select pt.put('so2', pt.val(:SE::uuid, format($q$select public.save_sales_order(null, jsonb_build_object('customer_id', %L, 'customer_po_number', 'SS/PO/900', 'delivery_date', app_private.ist_today() + 15),
@@ -314,6 +340,16 @@ select pt.check('two jobs, no double counting: planned 4,500 = net', pt.val(:SE:
   pt.val(:SE::uuid, format('select planned_quantity || ''/'' || job_count || ''/'' || net_quantity from public.v_sales_order_lines where order_item_id = %L', pt.id('item'))));
 select pt.eqt('stage production planning', pt.val(:SE::uuid, format('select stage from public.v_sales_order_board where id = %L', pt.id('so'))), 'production_planning');
 select pt.check('jobs carry the order revision', (select bool_and(spec_revision_id = pt.id('rev1')) from public.production_jobs where order_item_id = pt.id('item')));
+select pt.check('jobs carry the order artwork', (select bool_and(artwork_id = pt.id('art1')) from public.production_jobs where order_item_id = pt.id('item')));
+select pt.ok('artwork V2 uploaded and approved later', :SE::uuid, format($q$insert into storage.objects (bucket_id, name) values ('product-artwork', %L);
+  select pt.put('art2', public.register_product_artwork(jsonb_build_object('product_id', %L, 'storage_path', %L, 'file_name', 'Solar box artwork v2.pdf', 'mime_type', 'application/pdf', 'size_bytes', 2600000))::text);$q$,
+  pt.id('prod') || '/v2.pdf', pt.id('prod'), pt.id('prod') || '/v2.pdf'));
+select pt.ok('customer approves V2', :SE::uuid, format($q$select public.artwork_action(%L, 'approve', '{"customer_approved_by":"Mr Verma","approval_reference":"WhatsApp 14 Dec"}'::jsonb)$q$, pt.id('art2')));
+select pt.check('V1 superseded, V2 current; approved order and its jobs keep V1', (select status from public.product_artworks where id = pt.id('art1')) = 'superseded'
+  and app_private.current_artwork(pt.id('prod')) = pt.id('art2')
+  and (select artwork_id = pt.id('art1') from public.order_items where id = pt.id('item'))
+  and (select bool_and(artwork_id = pt.id('art1')) from public.production_jobs where order_item_id = pt.id('item')));
+select pt.fails('superseded artwork cannot be approved again', :SE::uuid, format($q$select public.artwork_action(%L, 'approve', '{"customer_approved_by":"x","approval_reference":"again"}'::jsonb)$q$, pt.id('art1')), 'closed|Only');
 
 -- produce job 1 (3,000)
 create function pt.produce(job uuid, qty numeric) returns void language plpgsql as $$

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/analytics/ui";
 import { CommandButton } from "@/components/purchase/command-button";
 import { Facts, StatusPill } from "@/components/purchase/status-pill";
+import { ArtworkPanel, type ArtworkRow } from "@/components/sales/artwork-panel";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { istDate, istDateTime, jointTypes, layerLabels, size, specStatus } from "@/lib/sales/meta";
@@ -33,11 +34,12 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const ctx = await requireAny(["products.view", "sales.view"]);
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: p }, { data: revs }, { data: lines }, { data: ql }] = await Promise.all([
+  const [{ data: p }, { data: revs }, { data: lines }, { data: ql }, { data: arts }] = await Promise.all([
     supabase.from("products").select("*, customer:customers(id, customer_name), unit:units(code)").eq("id", id).maybeSingle(),
     supabase.from("product_spec_revisions").select("*").eq("product_id", id).order("revision_no", { ascending: false }),
     supabase.from("order_items").select("spec_revision_id, sales_order_id").eq("product_id", id),
     supabase.from("quotation_items").select("spec_revision_id").eq("product_id", id),
+    supabase.from("v_product_artworks").select("*").eq("product_id", id).order("version_no", { ascending: false }),
   ]);
   if (!p) notFound();
   const rs = (revs ?? []) as Rev[];
@@ -62,6 +64,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       </Panel>
       <Panel title={current ? `Current specification · R${current.revision_no}` : "No current specification"} description={current?.activated_at ? `Current since ${istDateTime(current.activated_at)}` : undefined}>
         {current ? <SpecDetail r={current} /> : <p className="text-sm text-muted-foreground">Make a revision current before quoting or ordering this product.</p>}
+      </Panel>
+      <Panel title="Artwork" description="Artwork PDFs are kept in versions. Mark the version the customer approved; approved orders and their jobs keep the version they were approved with.">
+        <ArtworkPanel productId={id} items={(arts ?? []) as ArtworkRow[]} canUpload={manage} canManage={manage || ctx.can("quotations.manage")} printingRequired={!!current?.printing_required} />
       </Panel>
       <Panel title="Revision history" description="A revision used on an approved order or in production cannot be changed or deleted. Orders keep the revision they were approved with.">
         <div className="space-y-2">{rs.map((r) => (

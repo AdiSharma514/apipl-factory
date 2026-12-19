@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
+import { ArtworkOpenButton } from "@/components/sales/artwork-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FlagBadges, JobStatusBadge, PriorityBadge } from "@/components/planning/badges";
@@ -42,6 +43,8 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
   ]);
   if (!job) notFound();
   const j = job as JobRow;
+  const { data: jobArt } = await supabase.from("production_jobs").select("artwork:product_artworks(version_no, status, storage_path, customer_approved_by, approved_at)").eq("id", id).maybeSingle();
+  const art = (jobArt?.artwork ?? null) as unknown as { version_no: number; status: string; storage_path: string; customer_approved_by: string | null } | null;
   const spec = j.specification as Record<string, string | number | null>;
   const opRows = (ops ?? []) as JobOperationRow[];
   const closed = ["completed", "cancelled"].includes(j.status);
@@ -83,6 +86,8 @@ export default async function JobDetailsPage({ params }: { params: Promise<{ id:
           <Field label="Priority"><PriorityBadge priority={j.priority} /></Field>
           <Field label="Customer order"><Link className="font-mono text-primary hover:underline" href={`/planning/orders/${j.sales_order_id}`}>{j.order_number}</Link> · item {j.order_line_no}</Field>
           <Field label="Customer PO">{j.customer_po_number}</Field>
+          <Field label="Artwork">{art ? <span className="flex flex-wrap items-center gap-2">V{art.version_no}{art.status === "superseded" ? " (a newer version exists — print this one for this job)" : art.customer_approved_by ? ` · approved by ${art.customer_approved_by}` : ""}
+            <ArtworkOpenButton path={art.storage_path} label="Open" /></span> : <span className="text-muted-foreground">None for this job</span>}</Field>
           {j.source_job_number && <Field label="Duplicated from">{j.source_job_number}</Field>}
           {j.quantity_exception_reason && <div className="col-span-2"><Field label="Quantity exception (approved)">{j.quantity_exception_reason}</Field></div>}
           {j.hold_reason && <div className="col-span-2"><Field label="On hold because">{j.hold_reason}</Field></div>}
