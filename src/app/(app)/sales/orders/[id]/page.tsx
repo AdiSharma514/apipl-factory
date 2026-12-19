@@ -10,6 +10,7 @@ import { FormButton } from "@/components/purchase/form-button";
 import { Facts, StatusPill } from "@/components/purchase/status-pill";
 import { MessageComposer, type Template } from "@/components/sales/message-composer";
 import { CommunicationList } from "@/components/sales/communication-list";
+import { ArtworkOpenButton } from "@/components/sales/artwork-panel";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { approvalStatus, inr, istDate, istDateTime, orderStage, qty, stageOrder } from "@/lib/sales/meta";
@@ -26,7 +27,8 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const { data: o } = await supabase.from("v_sales_order_board").select("*").eq("id", id).maybeSingle();
   if (!o) notFound();
   const money = ctx.can("pricing.view") || ctx.can("orders.approve");
-  const [{ data: lines }, { data: jobs }, { data: templates }, { data: cust }, { data: chk }, { data: history }] = await Promise.all([
+  const [{ data: arts }, { data: lines }, { data: jobs }, { data: templates }, { data: cust }, { data: chk }, { data: history }] = await Promise.all([
+    supabase.from("order_items").select("id, product_id, artwork:product_artworks(version_no, status, storage_path)").eq("sales_order_id", id),
     supabase.from("v_sales_order_lines").select("*").eq("sales_order_id", id).order("line_no"),
     supabase.from("v_production_jobs").select("id, job_number, status, planned_quantity, order_item_id").eq("sales_order_id", id).order("job_number"),
     supabase.from("message_templates").select("*").eq("is_active", true).order("name"),
@@ -41,6 +43,11 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const approver = ctx.can("orders.approve");
   const warn = (c: string) => check?.warnings?.some((w) => w.code === c);
   const L = (lines ?? []) as Record<string, unknown>[];
+  const lineArt = new Map((arts ?? []).map((a) => [a.id, a.artwork as unknown as { version_no: number; status: string; storage_path: string } | null]));
+  // before approval the line shows the product's current approved artwork
+  const pids = [...new Set(L.map((l) => l.product_id).filter(Boolean))] as string[];
+  const { data: cur } = pids.length ? await supabase.from("product_artworks").select("product_id, version_no, storage_path").eq("status", "approved").in("product_id", pids) : { data: [] };
+  const curArt = new Map((cur ?? []).map((a) => [a.product_id, a]));
   const values = { contact: cust?.contact_person ?? "Sir/Madam", order_number: o.order_number, customer_po: o.customer_po_number, delivery_date: istDate(o.delivery_date),
     amount: fmt(o.total_value), items: L.map((l) => `${l.product_name} × ${fmt(l.net_quantity)}`).join(", "), dispatched: fmt(o.dispatched_quantity), pending: fmt(o.pending_dispatch),
     ready: fmt(o.ready_quantity), user: ctx.fullName, company: "Aditi Products (India) Pvt Ltd", customer: o.customer_name };
@@ -56,6 +63,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
             description={check?.warnings?.length ? "This order needs an authorised override. Give the reason for each warning." : "The order becomes available for production planning."}
             fields={[...(warn("price") ? [{ name: "price_override_reason", label: "Reason for price below the agreed price", type: "textarea" as const, required: true }] : []),
               ...(warn("credit") ? [{ name: "credit_override_reason", label: "Reason for exceeding the credit limit", type: "textarea" as const, required: true }] : []),
+              ...(warn("artwork") ? [{ name: "artwork_override_reason", label: "Reason for approving a printed product without customer-approved artwork", type: "textarea" as const, required: true }] : []),
               { name: "remarks", label: "Approval remarks", type: "text" as const }]} />}
           {draft && o.approval_status === "pending" && approver && <CommandButton label="Send back" run={rejectOrder.bind(null, id)} reason={{ label: "What needs to change?", required: true }} success="Sent back" />}
           {ctx.can("planning.manage") && ["approved", "production_planning", "in_production", "partially_ready"].includes(st) && <Button asChild size="sm" variant="outline"><Link href={`/planning/orders/${id}`}><Factory /> Plan production</Link></Button>}
@@ -83,7 +91,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           {check.warnings?.map((w, i) => <li key={`w${i}`} className="flex gap-2 text-pending"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{w.message} <span className="text-xs text-muted-foreground">— needs an authorised user and a reason</span></li>)}
           {!check.errors?.length && !check.warnings?.length && <li className="flex gap-2 text-running"><CheckCircle2 className="size-4" /> All checks passed.</li>}
         </ul>
-        {(o.price_override_reason || o.credit_override_reason || o.approval_remarks) && <Facts items={[["Price override", o.price_override_reason], ["Credit override", o.credit_override_reason], ["Remarks", o.approval_remarks]]} />}
+        {(o.price_override_reason || o.credit_override_reason || o.artwork_override_reason || o.approval_remarks) && <Facts items={[["Price override", o.price_override_reason], ["Credit override", o.credit_override_reason], ["Artwork override", o.artwork_override_reason], ["Remarks", o.approval_remarks]]} />}
       </Panel>}
 
       <Panel title="Order" actions={<StatusPill meta={orderStage} status={st} />}>
@@ -105,7 +113,9 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
               <td>{l.product_id ? <Link className="text-primary hover:underline" href={`/sales/products/${l.product_id}`}>{String(l.product_name)}</Link> : String(l.product_name ?? "Custom sheet")}
                 <div className="text-xs text-muted-foreground">{[[l.length, l.width, l.height].filter((x) => Number(x) > 0).map(Number).join(" × "), l.ply && `${l.ply} ply`, l.gsm_config && `GSM ${l.gsm_config}`,
                   l.spec_revision_no && `R${l.spec_revision_no}`, l.hsn_code && `HSN ${l.hsn_code}`].filter(Boolean).join(" · ")}</div>
-                {l.agreed_rate !== null && l.rate !== null && Number(l.rate) < Number(l.agreed_rate) && money && <div className="text-xs text-pending">Below agreed {inr(l.agreed_rate)}</div>}</td>
+                {l.agreed_rate !== null && l.rate !== null && Number(l.rate) < Number(l.agreed_rate) && money && <div className="text-xs text-pending">Below agreed {inr(l.agreed_rate)}</div>}
+                {(() => { const a = lineArt.get(String(l.order_item_id)); const c = !a && l.product_id ? curArt.get(String(l.product_id)) : null; const x = a ?? c;
+                  return x ? <div className="mt-1 flex items-center gap-1 text-xs">Artwork V{x.version_no}{a ? (a.status === "superseded" ? " (kept for this order)" : "") : " (current)"}<ArtworkOpenButton path={x.storage_path} label="Open" variant="ghost" /></div> : null; })()}</td>
               <td className={l.is_overdue ? "font-medium text-breakdown" : ""}>{istDate(l.delivery_date)}</td>
               {money && <><td className="text-right tabular-nums">{l.rate === null ? <span className="text-breakdown">no price</span> : inr(l.rate)}{Number(l.discount_pct) ? <div className="text-xs text-muted-foreground">−{Number(l.discount_pct)}%</div> : null}</td>
                 <td className="text-right tabular-nums">{l.gst_pct === null ? "—" : `${Number(l.gst_pct)}%`}</td><td className="text-right tabular-nums">{inr(l.total_value, 0)}</td></>}

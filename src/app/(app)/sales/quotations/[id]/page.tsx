@@ -10,6 +10,7 @@ import { FormButton } from "@/components/purchase/form-button";
 import { Facts, StatusPill } from "@/components/purchase/status-pill";
 import { MessageComposer, type Template } from "@/components/sales/message-composer";
 import { CommunicationList } from "@/components/sales/communication-list";
+import { ArtworkOpenButton } from "@/components/sales/artwork-panel";
 import { createClient } from "@/lib/supabase/server";
 import { requireAny } from "@/lib/analytics/page";
 import { inr, istDate, istDateTime, itemCategories, label, qty, quotationStatus, todayIst } from "@/lib/sales/meta";
@@ -30,6 +31,9 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
     supabase.from("message_templates").select("*").eq("is_active", true).order("name"),
     supabase.from("customers").select("mobile, email").eq("id", q.customer_id).maybeSingle(),
   ]);
+  const pids = [...new Set((items ?? []).map((i) => i.product_id).filter(Boolean))] as string[];
+  const { data: arts } = pids.length ? await supabase.from("product_artworks").select("product_id, version_no, storage_path").eq("status", "approved").in("product_id", pids) : { data: [] };
+  const art = new Map((arts ?? []).map((a) => [a.product_id, a]));
   const st = q.effective_status as string;
   const manage = ctx.can("quotations.manage"), approve = ctx.can("quotations.approve");
   const step = (a: string, k: string | null = null) => quotationStep.bind(null, id, a, k);
@@ -88,7 +92,8 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
           <tbody>{(items ?? []).map((i) => (
             <tr key={i.id} className="border-b last:border-0 align-top"><td className="py-1.5 text-xs text-muted-foreground">{i.line_no}</td>
               <td>{i.product_id ? <Link className="text-primary hover:underline" href={`/sales/products/${i.product_id}`}>{i.description}</Link> : i.description}
-                <div className="text-xs text-muted-foreground">{itemCategories.find((c) => c.value === i.item_category)?.label}{i.hsn_code ? ` · HSN ${i.hsn_code}` : ""}{i.spec_revision_no ? ` · R${i.spec_revision_no}` : ""}</div></td>
+                <div className="text-xs text-muted-foreground">{itemCategories.find((c) => c.value === i.item_category)?.label}{i.hsn_code ? ` · HSN ${i.hsn_code}` : ""}{i.spec_revision_no ? ` · R${i.spec_revision_no}` : ""}</div>
+                {i.product_id && art.get(i.product_id) && <div className="flex items-center gap-1 text-xs">Artwork V{art.get(i.product_id)!.version_no}<ArtworkOpenButton path={art.get(i.product_id)!.storage_path} label="Open" variant="ghost" /></div>}</td>
               <td className="max-w-[300px] text-xs">{i.spec_summary ?? "—"}</td><td className="text-right tabular-nums">{qty(i.quantity, i.unit_code)}</td>
               <td className="text-right tabular-nums">{inr(i.basic_rate)}</td><td className="text-right tabular-nums">{Number(i.discount_pct) ? `${Number(i.discount_pct)}%` : "—"}</td>
               <td className="text-right tabular-nums">{Number(i.freight_per_unit) ? inr(i.freight_per_unit) : "—"}</td><td className="text-right font-medium tabular-nums">{inr(i.final_rate)}</td>
