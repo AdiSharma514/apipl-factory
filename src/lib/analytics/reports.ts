@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyticsQs, type AFilters, type FilterKey } from "./filters";
 import { analytics } from "./queries";
 import { buildPurchaseReport, purchaseReports } from "@/lib/purchase/reports";
+import { buildSalesReport, salesReports } from "@/lib/sales/reports";
 import {
   downtimeCategoryLabels, downtimeKindLabels, layerNames, materialCategoryLabels,
   type AlertRow, type BottleneckRow, type CustomerRow, type DowntimeEvent, type FactRow, type FulfilmentRow, type JobProgressRow, type MachinePerfRow,
@@ -36,6 +37,8 @@ export const mgmtReports: { id: string; label: string; description: string; any:
   { id: "exceptions", label: "Management exceptions", description: "Alerts raised in the period with status, owner and resolution.", any: ["alerts.view"], filters: [] },
   // Phase 6: purchase & raw material inventory
   ...purchaseReports.map(({ group: _g, ...r }) => r),
+  // Phase 7: sales
+  ...salesReports,
 ];
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -46,6 +49,7 @@ const dayQs = (f: AFilters, from: string, to: string, extra: Record<string, stri
 export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: AFilters): Promise<MgmtReport> {
   const meta = mgmtReports.find((r) => r.id === id)!;
   if (purchaseReports.some((r) => r.id === id)) return buildPurchaseReport(supabase, id, f);
+  if (salesReports.some((r) => r.id === id)) return buildSalesReport(supabase, id, f);
   const only = meta.filters;
   switch (id) {
     case "daily_production": {

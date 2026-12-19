@@ -112,7 +112,7 @@ begin
   perform pt.as_user('00000000-0000-0000-0000-0000000000d2');
   oid := public.save_sales_order(null, jsonb_build_object('customer_id', (select id from public.customers where customer_code = 'P-CUST'),
            'customer_po_number', 'CPO-' || (select count(*) from public.sales_orders), 'delivery_date', (now() + interval '10 days')::date),
-           jsonb_build_array(jsonb_build_object('product_id', (select id from public.products where product_code = 'P-BOX'), 'ordered_quantity', qty)));
+           jsonb_build_array(jsonb_build_object('product_id', (select id from public.products where product_code = 'P-BOX'), 'ordered_quantity', qty, 'rate', 10)));
   perform public.set_order_status(oid, 'confirmed');
   select id into iid from public.order_items where sales_order_id = oid;
   perform public.create_production_jobs(iid, jsonb_build_array(jsonb_build_object('planned_quantity', qty)));

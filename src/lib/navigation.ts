@@ -15,6 +15,7 @@ import {
   Users,
   ScrollText,
   Settings,
+  BadgeIndianRupee,
   type LucideIcon,
 } from "lucide-react";
 import { P } from "./permissions";
@@ -40,6 +41,22 @@ export interface NavItem {
 export const navigation: NavItem[] = [
   { title: "Control Tower", href: "/control-tower", icon: Gauge, permission: "analytics.control_tower|analytics.production|analytics.orders|analytics.dispatch" },
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: P.dashboardView },
+  {
+    title: "Sales",
+    icon: BadgeIndianRupee,
+    children: [
+      { title: "Sales Dashboard", href: "/sales", permission: "sales.view", exact: true },
+      { title: "Customers", href: "/sales/customers", permission: "customers.view|sales.view" },
+      { title: "Products & Specifications", href: "/sales/products", permission: "products.view|sales.view" },
+      { title: "Quotations", href: "/sales/quotations", permission: "sales.view|quotations.manage" },
+      { title: "Sales Orders", href: "/sales/orders", permission: "sales.view" },
+      { title: "Customer Pricing", href: "/sales/pricing", permission: "pricing.view|pricing.manage" },
+      { title: "Receipts & Outstanding", href: "/sales/receipts", permission: "receipts.manage|pricing.view|credit_notes.approve" },
+      { title: "Communication", href: "/sales/communication", permission: "sales.view|customers.view" },
+      { title: "Sales Reports", href: "/reports?report=sales_order_register", permission: "sales.view" },
+      { title: "Sales Settings", href: "/sales/settings", permission: P.settingsManage },
+    ],
+  },
   {
     title: "Production Planning",
     icon: CalendarRange,
@@ -142,8 +159,6 @@ export const navigation: NavItem[] = [
     title: "Masters",
     icon: Database,
     children: [
-      { title: "Customers", href: "/masters/customers", permission: P.customersView },
-      { title: "Products", href: "/masters/products", permission: P.productsView },
       { title: "Machines", href: "/masters/machines", permission: P.machinesView },
       { title: "Processes", href: "/masters/processes", permission: P.processesView },
       { title: "Operators", href: "/masters/operators", permission: P.operatorsView },

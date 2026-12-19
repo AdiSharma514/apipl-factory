@@ -85,7 +85,7 @@ join public.roles r on r.code = v.code where p.id = v.uid;
 \set DISP  '''00000000-0000-0000-0000-0000000000a5'''
 \set PROD2 '''00000000-0000-0000-0000-0000000000a6'''
 
-insert into public.customers (customer_code, customer_name) values ('T-SOLAR', 'Test Solar Pvt Ltd');
+insert into public.customers (customer_code, customer_name, shipping_address) values ('T-SOLAR', 'Test Solar Pvt Ltd', 'Jaipur');
 insert into public.products (product_code, product_name, customer_id, length, width, height, ply, product_type)
 select 'T-BOX5', 'Test 5 Ply Box', c.id, 1200, 800, 400, 5, 'box' from public.customers c where c.customer_code = 'T-SOLAR';
 insert into public.shifts (plant_id, shift_code, shift_name, start_time, end_time)
@@ -125,8 +125,8 @@ declare
 begin
   select * into r from pt.ref;
   perform pt.as_user('00000000-0000-0000-0000-0000000000a2');
-  oid := public.save_sales_order(null, jsonb_build_object('customer_id', r.cust, 'customer_po_number', 'PO-' || tag),
-           jsonb_build_array(jsonb_build_object('product_id', r.prod, 'ordered_quantity', qty)));
+  oid := public.save_sales_order(null, jsonb_build_object('customer_id', r.cust, 'customer_po_number', 'PO-' || tag, 'delivery_date', (now() + interval '10 days')::date),
+           jsonb_build_array(jsonb_build_object('product_id', r.prod, 'ordered_quantity', qty, 'rate', 10)));
   perform public.set_order_status(oid, 'confirmed');
   select id into iid from public.order_items where sales_order_id = oid;
   perform public.create_production_jobs(iid, jsonb_build_array(jsonb_build_object('planned_quantity', qty)));

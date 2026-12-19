@@ -13,7 +13,9 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { DataTable } from "@/components/data-table/data-table";
 import { FormDialog } from "@/components/fg/form-dialog";
-import { inspectReturnItem, receiveReturn } from "../actions";
+import { receiveReturn } from "../actions";
+import { inspectReturn } from "@/app/(app)/sales/actions";
+import { returnConditions } from "@/lib/sales/meta";
 import type { LoadingSessionRow, PlanItemRow, ReturnItemRow, ReturnRow } from "@/lib/fg/types";
 import { qty } from "@/lib/production/meta";
 import { newRequestId, safeCall } from "@/lib/production/request";
@@ -50,15 +52,20 @@ export function ReturnsView({ returns, items, sessions, plans, perms, locNames =
           { id: "q", header: "Returned", align: "right", cell: (r) => <b>{qty(r.quantity)}</b> },
           { id: "g", header: "Good", align: "right", cell: (r) => <span className="text-running">{qty(r.good_quantity)}</span> },
           { id: "x", header: "Damaged", align: "right", cell: (r) => <span className="text-breakdown">{qty(r.damaged_quantity)}</span> },
+          { id: "rj", header: "Rejected", align: "right", cell: (r) => <span className="text-breakdown">{qty((r as unknown as { rejected_quantity?: number }).rejected_quantity ?? 0)}</span> },
+          { id: "cd", header: "Condition", cell: (r) => <span className="text-xs">{returnConditions.find((c) => c.value === (r as unknown as { item_condition?: string }).item_condition)?.label ?? "—"}</span> },
           { id: "s", header: "Status", cell: (r) => <Badge variant={r.status === "inspected" ? "running" : "pending"}>{r.status === "inspected" ? "Inspected" : "Pending inspection"}</Badge> },
           { id: "why", header: "Reason", cell: (r) => <span className="text-xs">{r.reason} · {r.created_by_name}, {fmtIst(r.created_at)}</span>, hideOnMobile: true },
         ]} />
       {receive && <ReceiveDialog sessions={sessions} plans={plans} onClose={() => setReceive(false)} />}
       {inspect && <FormDialog open onOpenChange={() => setInspect(null)} title={`Inspect ${inspect.return_number}`} confirmLabel="Record inspection" successMessage="Inspection recorded"
-        description={<span>{qty(inspect.pending_inspection)} of {inspect.product_name} waiting. Good quantity goes back to available stock; damaged is kept separately.</span>}
-        fields={[{ name: "good", label: "Good (back to available)", type: "number", min: 0, max: Number(inspect.pending_inspection), defaultValue: String(inspect.pending_inspection) },
-          { name: "damaged", label: "Damaged", type: "number", min: 0, defaultValue: "0" }, { name: "remarks", label: "Inspection remarks (required if damaged)", type: "textarea" }]}
-        onSubmit={async (v) => safeCall(() => inspectReturnItem(inspect.id, Number(v.good || 0), Number(v.damaged || 0), v.remarks))} />}
+        description={<span>{qty(inspect.pending_inspection)} of {inspect.product_name} waiting. Only the reusable quantity goes back to saleable stock; damaged and rejected are kept apart. The customer&apos;s outstanding changes only through an approved credit note.</span>}
+        fields={[{ name: "good", label: "Reusable (back to available)", type: "number", min: 0, max: Number(inspect.pending_inspection), defaultValue: String(inspect.pending_inspection) },
+          { name: "damaged", label: "Damaged (repairable / held)", type: "number", min: 0, defaultValue: "0" },
+          { name: "rejected", label: "Rejected (not reusable)", type: "number", min: 0, defaultValue: "0" },
+          { name: "condition", label: "Condition", type: "select", options: [{ value: "", label: "—" }, ...returnConditions] },
+          { name: "remarks", label: "Inspection remarks (required if damaged or rejected)", type: "textarea" }]}
+        onSubmit={async (v) => safeCall(() => inspectReturn(inspect.id, { reusable: Number(v.good || 0), damaged: Number(v.damaged || 0), rejected: Number(v.rejected || 0), condition: v.condition || null, remarks: v.remarks || null }))} />}
     </div>
   );
 }

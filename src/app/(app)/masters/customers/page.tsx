@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { MasterPage } from "@/components/masters/master-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Customers" };
-
-export default function CustomersPage() {
-  return <MasterPage moduleKey="customers" />;
+/** The customers master now lives in the sales module (contacts, addresses, specifications and history). */
+export default function Page() {
+  redirect("/sales/customers");
 }

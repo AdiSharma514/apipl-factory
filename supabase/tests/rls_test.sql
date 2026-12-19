@@ -269,7 +269,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Helper RPC
 -- ---------------------------------------------------------------------------
-select rls_test.eq('dispatch permission count', rls_test.count_as(:DISP::uuid, 'select public.get_my_permissions()'), 12);  -- Phase 4 adds transport.view and transport.manage
+select rls_test.eq('dispatch permission count', rls_test.count_as(:DISP::uuid, 'select public.get_my_permissions()'), 13);  -- Phase 4 adds transport.view and transport.manage; Phase 7 adds sales.view
 select rls_test.eq('super admin has all permissions', rls_test.count_as(:SA::uuid, 'select public.get_my_permissions()'), (select count(*) from public.permissions));
 
 -- ---------------------------------------------------------------------------
