@@ -57,7 +57,7 @@ export default async function MaintenanceDashboard({ searchParams }: { searchPar
         <KpiCard label="Maintenance cost (period)" value={inr(D.cost_period, 0)} hint="Spares at batch rate + labour + external + other, for work orders completed in the period." />
       </div>
       <Panel title="Machine availability, MTBF and MTTR" description="Availability = (available time − unplanned downtime) ÷ available time. Available time = shift time − planned maintenance. OEE only where production data allows.">
-        <div className="overflow-x-auto"><table className="data-table min-w-[1100px] text-sm">
+        <div className="overflow-x-auto"><table className="data-table min-w-[1100px] text-sm [&_td.text-right]:whitespace-nowrap">
           <thead><tr><th>Machine</th><th>Category</th><th className="text-right">Scheduled</th><th className="text-right">Running</th><th className="text-right">Planned maint.</th>
             <th className="text-right">Breakdown</th><th className="text-right">Breakdowns</th><th className="text-right">Availability</th><th className="text-right">MTBF</th><th className="text-right">MTTR</th><th className="text-right">OEE</th></tr></thead>
           <tbody>{S.map((m) => (

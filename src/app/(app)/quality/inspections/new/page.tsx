@@ -50,7 +50,7 @@ export default async function NewInspectionPage({ searchParams }: { searchParams
     );
   }
 
-  const { data: form, error } = await supabase.rpc("quality_inspection_form", { stage, p: subject });
+  const { data: form, error } = await supabase.rpc("quality_inspection_form", { p_stage: stage, p: subject });
   const f = form as InspectionFormData | null;
   if (error || !f?.template) {
     return (

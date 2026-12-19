@@ -306,9 +306,11 @@ update public.material_categories set is_spare = true
 create or replace function app_private.wo_spare_cost(p_wo uuid) returns numeric language sql stable security definer set search_path = '' as $$
   select coalesce(sum(cost), 0) from public.maintenance_spare_usage where work_order_id = p_wo
 $$;
+create or replace function app_private.wo_labour_cost(w public.maintenance_work_orders) returns numeric language sql stable security definer set search_path = '' as $$
+  select coalesce(w.labour_cost, round(coalesce(w.labour_hours, 0) * coalesce((app_private.setting_json('maintenance.labour_rate', '0'::jsonb) #>> '{}')::numeric, 0), 2))
+$$;
 create or replace function app_private.wo_total_cost(w public.maintenance_work_orders) returns numeric language sql stable security definer set search_path = '' as $$
-  select app_private.wo_spare_cost(w.id) + coalesce(w.labour_cost, round(coalesce(w.labour_hours, 0) * coalesce((app_private.setting_json('maintenance.labour_rate', '0'::jsonb) #>> '{}')::numeric, 0), 2))
-         + w.external_cost + w.other_cost
+  select app_private.wo_spare_cost(w.id) + app_private.wo_labour_cost(w) + w.external_cost + w.other_cost
 $$;
 
 create or replace function app_private.can_work_on(w public.maintenance_work_orders) returns boolean language sql stable security definer set search_path = '' as $$
@@ -558,9 +560,12 @@ begin
   select * into m from public.machines where id = nullif(p->>'machine_id', '')::uuid;
   if not found or not public.can_access_plant(m.plant_id) then raise exception 'Choose the machine.'; end if;
   if nullif(p->>'category', '') is null then raise exception 'Choose the breakdown category.'; end if;
-  if m.current_status = 'breakdown' then
-    select b.id into v_bd from public.maintenance_breakdowns b join public.downtime_entries d on d.id = b.downtime_id where b.machine_id = m.id and d.ended_at is null order by b.reported_at desc limit 1;
-    if v_bd is not null then raise exception '% is already reported as broken down (%).', m.machine_name, (select breakdown_number from public.maintenance_breakdowns where id = v_bd); end if;
+  -- the machine may already have open downtime (reported from the production screens)
+  select b.id into v_bd from public.maintenance_breakdowns b join public.downtime_entries d on d.id = b.downtime_id where b.machine_id = m.id and d.ended_at is null order by b.reported_at desc limit 1;
+  if v_bd is not null then raise exception '% is already reported as broken down (%).', m.machine_name, (select breakdown_number from public.maintenance_breakdowns where id = v_bd); end if;
+  if exists (select 1 from public.downtime_entries d where d.machine_id = m.id and d.ended_at is null) then
+    raise exception '% already has open downtime (%). Close it on the Downtime screen first, or report it there as a breakdown.', m.machine_name,
+      (select d.downtime_number || ': ' || d.reason from public.downtime_entries d where d.machine_id = m.id and d.ended_at is null limit 1);
   end if;
   perform app_private.with_grant('production.entry');
   perform public.set_machine_status(m.id, 'breakdown', jsonb_build_object('reason', app_private.require_reason(p->>'problem_description', 'report a breakdown (problem)'),
@@ -784,7 +789,7 @@ select b.*, m.machine_name, m.machine_category, m.criticality, t.full_name as te
 create or replace view public.v_maintenance_work_orders as
 select w.*, m.machine_name, m.machine_category, a.full_name as assigned_to_name, p.plan_number, p.frequency, b.breakdown_number,
        app_private.wo_spare_cost(w.id) as spare_cost,
-       coalesce(w.labour_cost, round(coalesce(w.labour_hours, 0) * coalesce((app_private.setting_json('maintenance.labour_rate', '0'::jsonb) #>> '{}')::numeric, 0), 2)) as labour_cost_effective,
+       app_private.wo_labour_cost(w) as labour_cost_effective,
        app_private.wo_total_cost(w) as total_cost,
        (w.status in ('open', 'assigned', 'in_progress', 'on_hold') and (w.planned_end < now() or (w.source = 'preventive' and w.due_date < app_private.ist_today()))) as is_overdue,
        (select count(*) from jsonb_array_elements(w.checklist) e where coalesce((e->>'done')::boolean, false)) as checklist_done,
@@ -807,9 +812,9 @@ select m.id, m.material_name, m.description, c.name as category_name, c.code as 
        (m.reorder_level is not null and coalesce(s.qty, 0) < m.reorder_level) as below_minimum
   from public.materials m join public.material_categories c on c.id = m.category_id left join public.units u on u.id = m.unit_id
   left join lateral (select sum(t.quantity) filter (where l.quality_status = 'accepted') as qty,
-                            (array_agg(l.rate order by l.received_date desc, l.created_at desc))[1] as last_rate,
-                            (array_agg(l.supplier_name order by l.received_date desc, l.created_at desc))[1] as supplier_name,
-                            (array_agg(loc.location_name order by l.received_date desc, l.created_at desc))[1] as location
+                            (array_agg(l.rate order by l.received_date desc, l.created_at desc, l.lot_number desc))[1] as last_rate,
+                            (array_agg(l.supplier_name order by l.received_date desc, l.created_at desc, l.lot_number desc))[1] as supplier_name,
+                            (array_agg(loc.location_name order by l.received_date desc, l.created_at desc, l.lot_number desc))[1] as location
                        from public.material_lots l left join public.material_transactions t on t.lot_id = l.id and t.bucket = 'store'
                        left join public.rm_storage_locations loc on loc.id = l.storage_location_id
                       where l.material_id = m.id) s on true
@@ -853,7 +858,7 @@ begin
   foreach f in array array['app_private.machines_utility_flag()', 'app_private.downtime_to_breakdown()', 'app_private.downtime_end_to_breakdown()', 'app_private.next_due(date, text)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
-  foreach f in array array['app_private.machine_running_hours(uuid, timestamptz, timestamptz)', 'app_private.wo_spare_cost(uuid)', 'app_private.wo_total_cost(public.maintenance_work_orders)',
+  foreach f in array array['app_private.machine_running_hours(uuid, timestamptz, timestamptz)', 'app_private.wo_spare_cost(uuid)', 'app_private.wo_total_cost(public.maintenance_work_orders)', 'app_private.wo_labour_cost(public.maintenance_work_orders)',
       'app_private.can_work_on(public.maintenance_work_orders)'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);

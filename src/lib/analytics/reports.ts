@@ -4,6 +4,7 @@ import { analyticsQs, type AFilters, type FilterKey } from "./filters";
 import { analytics } from "./queries";
 import { buildPurchaseReport, purchaseReports } from "@/lib/purchase/reports";
 import { buildSalesReport, salesReports } from "@/lib/sales/reports";
+import { buildQualityReport, qualityReports } from "@/lib/quality/reports";
 import {
   downtimeCategoryLabels, downtimeKindLabels, layerNames, materialCategoryLabels,
   type AlertRow, type BottleneckRow, type CustomerRow, type DowntimeEvent, type FactRow, type FulfilmentRow, type JobProgressRow, type MachinePerfRow,
@@ -39,6 +40,8 @@ export const mgmtReports: { id: string; label: string; description: string; any:
   ...purchaseReports.map(({ group: _g, ...r }) => r),
   // Phase 7: sales
   ...salesReports,
+  // Phase 8: quality and maintenance
+  ...qualityReports,
 ];
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -50,6 +53,7 @@ export async function buildMgmtReport(supabase: SupabaseClient, id: string, f: A
   const meta = mgmtReports.find((r) => r.id === id)!;
   if (purchaseReports.some((r) => r.id === id)) return buildPurchaseReport(supabase, id, f);
   if (salesReports.some((r) => r.id === id)) return buildSalesReport(supabase, id, f);
+  if (qualityReports.some((r) => r.id === id)) return buildQualityReport(supabase, id, f);
   const only = meta.filters;
   switch (id) {
     case "daily_production": {

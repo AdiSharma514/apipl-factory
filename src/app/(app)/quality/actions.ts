@@ -22,7 +22,7 @@ const Q = ["/quality", "/fg", "/materials", "/purchase"];
 const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === "" || v === undefined ? null : v]));
 
 // templates
-export async function inspectionForm(stage: string, p: Record<string, unknown>) { return rpc<InspectionFormData>("quality_inspection_form", { stage, p: clean(p) }, []); }
+export async function inspectionForm(stage: string, p: Record<string, unknown>) { return rpc<InspectionFormData>("quality_inspection_form", { p_stage: stage, p: clean(p) }, []); }
 export async function saveTemplate(id: string | null, p: Record<string, unknown>, params: Record<string, unknown>[] | null) {
   return rpc<string>("save_quality_template", { p_id: id, p: clean(p), p_params: params ? params.map(clean) : null });
 }

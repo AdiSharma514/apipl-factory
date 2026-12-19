@@ -247,6 +247,9 @@ select pt.fails('closed breakdown cannot change', :MM::uuid, format($q$select pu
 select pt.ok('production marks the slotter as broken down (existing screen)', :PRD::uuid, format($q$select public.set_machine_status(%L, 'breakdown', '{"reason":"Slotting blade cracked","downtime_category":"mechanical"}'::jsonb)$q$, pt.m('SLT-01')));
 select pt.check('breakdown record created automatically', (select count(*) = 1 and bool_and(status = 'reported' and problem_description = 'Slotting blade cracked') from public.maintenance_breakdowns where machine_id = pt.m('SLT-01')));
 select pt.ok('production brings it back with a resolution (existing screen)', :PRD::uuid, format($q$select public.set_machine_status(%L, 'idle', '{"reason":"Repaired","resolution":"Blade replaced by operator"}'::jsonb)$q$, pt.m('SLT-01')));
+select pt.ok('an open breakdown downtime already on the machine (older data)', null, format($q$select app_private.begin_command(); insert into public.downtime_entries (downtime_number, plant_id, machine_id, kind, category, reason, started_at)
+  values ('DT-OPEN-1', (select id from public.plants where code = 'P01'), %L, 'breakdown', 'mechanical', 'Feed roller jam', now() - interval '10 minutes')$q$, pt.m('STC-01')));
+select pt.fails('reporting it again from maintenance points to the existing breakdown', :PRD::uuid, format($q$select public.report_breakdown(jsonb_build_object('machine_id', %L, 'category', 'mechanical', 'problem_description', 'jam'))$q$, pt.m('STC-01')), 'already reported as broken down \(BD');
 select pt.check('breakdown resolved automatically', (select status = 'resolved' and action_taken = 'Blade replaced by operator' from public.maintenance_breakdowns where machine_id = pt.m('SLT-01')));
 
 -- ---------------------------------------------------------------------------
@@ -340,6 +343,13 @@ select pt.check('technician list for assignment (names only)', pt.val(:MM::uuid,
 select pt.fails('people list not available without signing in', null, $q$set local role anon; select * from public.qm_people('all')$q$, 'permission denied');
 select pt.check('work orders, breakdowns, plans, spare usage audited', (select count(distinct module) from public.audit_logs where module in ('maintenance_work_orders', 'maintenance_breakdowns', 'maintenance_plans', 'maintenance_spare_usage')) = 4);
 
+select pt.ok('v_maintenance_machines: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_maintenance_machines) x$q$);
+select pt.ok('v_maintenance_plans: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_maintenance_plans) x$q$);
+select pt.ok('v_maintenance_breakdowns: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_maintenance_breakdowns) x$q$);
+select pt.ok('v_maintenance_work_orders: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_maintenance_work_orders) x$q$);
+select pt.ok('v_maintenance_spare_usage: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_maintenance_spare_usage) x$q$);
+select pt.ok('v_spare_parts: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_spare_parts) x$q$);
+select pt.ok('v_machine_maintenance_history: every column readable by an ordinary user', :MT::uuid, $q$select count(*) from (select * from public.v_machine_maintenance_history) x$q$);
 -- ---------------------------------------------------------------------------
 select n, name, case when passed then 'ok' else 'FAIL' end, detail from pt.results where not passed order by n;
 select count(*) filter (where passed) || '|' || count(*) filter (where not passed) from pt.results;

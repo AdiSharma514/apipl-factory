@@ -445,6 +445,12 @@ select pt.fails('clients cannot grant themselves permissions', :QCI::uuid, $q$se
 select pt.fails('setting the grant variable directly does not help', :QCI::uuid, format($q$select set_config('app.grant_permission', 'quality.approve', true); select public.decide_quality_deviation(%L, 'approved')$q$, pt.id('qi3')), 'permission|set_config|not waiting');
 select pt.check('inspections, NCRs, CAPAs, dispositions audited', (select count(distinct module) from public.audit_logs where module in ('quality_inspections', 'quality_ncrs', 'quality_capas', 'quality_dispositions', 'customer_complaints')) = 5);
 
+select pt.ok('v_quality_inspections: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_quality_inspections) x$q$);
+select pt.ok('v_quality_ncrs: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_quality_ncrs) x$q$);
+select pt.ok('v_quality_capas: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_quality_capas) x$q$);
+select pt.ok('v_customer_complaints: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_customer_complaints) x$q$);
+select pt.ok('v_quality_documents: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_quality_documents) x$q$);
+select pt.ok('v_quality_holds_secure: every column readable by an ordinary user', :QCI::uuid, $q$select count(*) from (select * from public.v_quality_holds_secure) x$q$);
 -- ---------------------------------------------------------------------------
 select n, name, case when passed then 'ok' else 'FAIL' end, detail from pt.results where not passed order by n;
 select count(*) filter (where passed) || '|' || count(*) filter (where not passed) from pt.results;
